@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Bogo Drift</title>
+<meta name="claude:search" content="Juego de drift en 3D para el navegador. Se elige entre siete autos japoneses y dos pistas, y se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14181d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body data-screen="load">
+<canvas id="view" aria-label="Vista del juego"></canvas>
+
+<section id="load" aria-live="polite">
+  <p class="logo">Bogo Drift</p>
+  <div class="bar"><i id="loadBar"></i></div>
+  <p id="loadText">Cargando pista</p>
+</section>
+
+<main id="menu">
+  <header>
+    <h1 class="logo">Bogo Drift</h1>
+    <button id="credits" class="link">Créditos</button>
+  </header>
+  <div class="deck">
+    <div class="car">
+      <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><button id="next" aria-label="Auto siguiente">›</button><span id="carKind"></span></div>
+      <h2 id="carName"></h2>
+      <dl id="stats"></dl>
+    </div>
+    <div class="race">
+      <fieldset id="tracks"><legend>Pista</legend></fieldset>
+      <fieldset id="modes"><legend>Modo</legend></fieldset>
+      <button id="go">Salir a pista</button>
+      <p id="record"></p>
+    </div>
+  </div>
+</main>
+
+<div id="hud" aria-hidden="true">
+  <div class="total"><span>Total</span><b id="total">0</b><small id="bestLine"></small></div>
+  <div class="clock" id="clock"></div>
+  <div class="live" id="live">
+    <b id="pts">0</b>
+    <svg id="gauge" viewBox="0 0 220 34"><path d="M6 6 Q110 46 214 6" class="g0"/><path d="M6 6 Q110 46 214 6" class="g1" id="arc" pathLength="100"/></svg>
+    <p><span id="mult">x1.0</span><span id="ang">0°</span><span id="secs">0.0 s</span><em id="wall">Al muro x1.5</em></p>
+  </div>
+  <ol id="log"></ol>
+  <canvas id="mini" width="220" height="220"></canvas>
+  <div class="speed"><b id="kmh">0</b><span>km/h</span><i id="gear">1</i><div class="rpm"><i id="rpm"></i></div></div>
+  <p id="hint"></p>
+</div>
+
+<div id="touch">
+  <div class="tl"><button data-k="left" aria-label="Izquierda">‹</button><button data-k="right" aria-label="Derecha">›</button></div>
+  <div class="tr"><button data-k="hand">Mano</button><button data-k="brake">Freno</button><button data-k="gas">Gas</button></div>
+</div>
+<button id="pauseBtn" aria-label="Pausa">II</button>
+
+<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
+<dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
+<dialog id="creditsBox"><h2>Créditos</h2><p>Los modelos 3D son de sus autores en Sketchfab y se optimizaron para la web. Los que dicen NC no permiten uso comercial.</p><ul id="creditList"></ul><div class="row"><button class="main" id="creditsClose">Cerrar</button></div></dialog>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

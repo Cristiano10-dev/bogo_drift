@@ -1,0 +1,128 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { TrackMap, fetchBytes } from './map.js';
+
+const BASE = import.meta.env?.BASE_URL ?? './';
+let loader;
+async function parse(buf) {
+  if (!loader) {
+    loader = new GLTFLoader();
+    let dec = MeshoptDecoder;
+    try { await dec.ready; } catch { dec = (await import('../node_modules/meshoptimizer/meshopt_decoder_reference.js')).MeshoptDecoder; } // sin WebAssembly
+    loader.setMeshoptDecoder(dec);
+    loader.register((p) => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img-textures' }; });
+  }
+  return (await loader.parseAsync(buf, '')).scene;
+}
+
+export class World {
+  constructor(canvas, lite) {
+    this.lite = lite;
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.25, 3000);
+    this.sun = new THREE.DirectionalLight('#fff', 2);
+    this.sun.castShadow = true; this.sun.shadow.mapSize.setScalar(lite ? 1024 : 2048);
+    Object.assign(this.sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 }); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04;
+    this.hemi = new THREE.HemisphereLight('#fff', '#888', 1);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+      uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, s: { value: new THREE.Vector3() }, sc: { value: new THREE.Color() } },
+      vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform vec3 a,b,s,sc;varying vec3 d;void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(b,a,pow(h,.45));float k=max(dot(n,s),0.);c+=sc*(pow(k,700.)*2.+pow(k,14.)*.16);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}',
+    }));
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
+    this.tracks = new Map(); this.cars = new Map(); this.scale = 1; this.slow = 0; this.fast = 0;
+    this.resize(); addEventListener('resize', () => this.resize());
+  }
+  resize() {
+    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.lite ? 1.5 : 2) * this.scale);
+    this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+  }
+  // Resolución dinámica: mantiene la fluidez en equipos modestos
+  adapt(ms) {
+    if (ms > 200) return;
+    if (ms > 21) { this.slow++; this.fast = 0; } else { this.fast++; this.slow = Math.max(0, this.slow - 1); }
+    if (this.slow > 40 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); }
+    if (this.fast > 900 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.fast = 0; this.resize(); }
+  }
+  async setTrack(T, onBytes) {
+    if (!this.tracks.has(T.id)) {
+      const [map, buf] = await Promise.all([TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.id}.glb`, onBytes)]);
+      const g = await parse(buf), aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
+      g.traverse((m) => {
+        if (!m.isMesh) return;
+        const o = m.material;
+        if (!mats.has(o)) {
+          const soft = o.transparent;
+          mats.set(o, new THREE.MeshLambertMaterial({ name: o.name, map: o.map, color: o.color, vertexColors: o.vertexColors, side: o.side, transparent: soft, alphaTest: o.alphaTest || (soft ? 0.02 : 0), depthWrite: !soft, polygonOffset: soft, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+          if (o.map) o.map.anisotropy = aniso;
+          // La luz horneada en los vértices viene en sRGB: sin corregir, la pista queda casi negra
+          if (o.vertexColors) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
+        }
+        m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
+        m.castShadow = T.id === 'uluru' && !/road_asphalt|MountainsPalette$|MiscTrack\.?002/.test(o.name);
+      });
+      this.tracks.set(T.id, { group: g, map });
+    }
+    const t = this.tracks.get(T.id);
+    if (this.track) this.scene.remove(this.track.group);
+    this.track = t; this.scene.add(t.group);
+    const [zen, hor, gnd] = T.sky;
+    this.sky.material.uniforms.a.value.set(zen); this.sky.material.uniforms.b.value.set(hor); this.sunDir = new THREE.Vector3(...T.sun).normalize();
+    this.sky.material.uniforms.s.value.copy(this.sunDir); this.sky.material.uniforms.sc.value.set(T.sunColor);
+    this.scene.fog = new THREE.Fog(hor, ...T.fog); this.sun.color.set(T.sunColor); this.sun.intensity = T.sunPower;
+    this.hemi.color.set(hor); this.hemi.groundColor.set(gnd); this.hemi.intensity = T.ambient;
+    this.#environment(gnd);
+    return t.map;
+  }
+  #environment(gnd) { // reflejos de la carrocería a partir del cielo de cada pista
+    const s = new THREE.Scene(), sky = this.sky.clone(); sky.scale.setScalar(0.02); s.add(sky);
+    const f = new THREE.Mesh(new THREE.CircleGeometry(45, 24), new THREE.MeshBasicMaterial({ color: gnd })); f.rotation.x = -Math.PI / 2; f.position.y = -2; f.material.color.multiplyScalar(0.55); s.add(f);
+    const pm = new THREE.PMREMGenerator(this.renderer), rt = pm.fromScene(s, 0.01, 0.1, 100);
+    this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = 0.95; pm.dispose();
+  }
+  async setCar(id, onBytes) {
+    if (!this.cars.has(id)) this.cars.set(id, fetchBytes(`${BASE}models/${id}.glb`, onBytes).then(parse).then((g) => new CarView(g)));
+    this.want = id;
+    let v; try { v = await this.cars.get(id); } catch (e) { this.cars.delete(id); throw e; }
+    if (this.want !== id) return this.car;
+    if (this.car) this.scene.remove(this.car.group);
+    this.car = v; this.scene.add(v.group); return v;
+  }
+  render(at) {
+    this.sun.target.position.copy(at); this.sun.position.copy(at).addScaledVector(this.sunDir, 80);
+    this.sky.position.copy(this.camera.position);
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+// Jerarquía: grupo (posición, rumbo, pendiente) → chasis (balanceo) / rueda (dirección → giro)
+class CarView {
+  constructor(g) {
+    this.group = new THREE.Group(); this.group.rotation.order = 'YXZ'; this.body = new THREE.Group(); this.group.add(this.body); this.wheels = [];
+    g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = !m.material.transparent; m.material.envMapIntensity = 1; if (m.material.transparent) m.material.depthWrite = false; } });
+    for (const n of [...g.children]) {
+      if (!n.name.startsWith('wheel_')) { this.body.add(n); continue; }
+      const { r, w, c } = n.userData, steer = new THREE.Group(), spin = new THREE.Group();
+      steer.position.set(...c); n.position.sub(steer.position); spin.add(n); steer.add(spin); this.group.add(steer);
+      this.wheels.push({ steer, spin, r, w, c, front: n.name[6] === 'F' });
+    }
+    this.roll = 0; this.pitch = 0; this.vr = 0; this.vp = 0;
+  }
+  update(p, car, map, dt) {
+    const g = this.group, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), h = (f, s) => map.height(p.x + sy * f + cy * s, p.z + cy * f - sy * s);
+    const fl = h(1.3, 0.75), fr = h(1.3, -0.75), rl = h(-1.3, 0.75), rr = h(-1.3, -0.75);
+    g.position.set(p.x, Math.max((fl + fr + rl + rr) / 4, p.y - 0.02), p.z);
+    g.rotation.set(-Math.atan2(fl + fr - rl - rr, 5.2), p.yaw, Math.atan2(fl + rl - fr - rr, 3));
+    // Suspensión: resorte amortiguado contra las aceleraciones
+    const spring = (x, v, t) => { v += ((t - x) * 90 - v * 11) * dt; return [x + v * dt, v]; };
+    [this.roll, this.vr] = spring(this.roll, this.vr, THREE.MathUtils.clamp(car.ay * 0.0055, -0.075, 0.075));
+    [this.pitch, this.vp] = spring(this.pitch, this.vp, THREE.MathUtils.clamp(-car.ax * 0.004, -0.045, 0.045));
+    this.body.rotation.set(this.pitch, 0, this.roll); this.body.position.y = car.offroad ? Math.sin(p.x * 3.1 + p.z * 2.3) * 0.012 * Math.min(1, car.speed / 10) : 0;
+    for (const w of this.wheels) { if (w.front) w.steer.rotation.y = car.steer; w.spin.rotation.x = car.wheelAng * (w.front ? 1 : 1.0); }
+  }
+}
