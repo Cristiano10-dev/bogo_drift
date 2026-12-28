@@ -23,7 +23,7 @@ const tint = new THREE.Color(), dust = new THREE.Color();
 const show = (s) => { screen = s; document.body.dataset.screen = s; };
 
 // ---------- Carga ----------
-const SIZE = { cougar: 7.7e6, uluru: 3.5e6, sakura: 5.8e6, puerto: 3.8e6, ae86: 2.9e6, jzx100: .62e6, monalisa: 1.74e6, s15: 3.2e6, supra: 3.2e6, supra_tuned: 1.8e6, supra_ff: .57e6 };
+const SIZE = { cougar: 7.7e6, uluru: 3.5e6, sakura: 5.8e6, puerto: 3.8e6, ae86: 2.9e6, jzx100: .62e6, monalisa: 1.74e6, s15: 3.2e6, supra: 3.2e6, supra_tuned: 1.8e6, supra_ff: .57e6, r34: 0.77e6, rx7: 0.69e6, fc: 0.55e6, s14: 0.18e6, p930: 0.54e6, nsx: 0.59e6, mx5: 0.39e6, civic: 1.38e6, wrx: 0.20e6, challenger: 0.81e6, cedric: 0.52e6 };
 async function loadTrack() {
   show('load'); $('loadText').textContent = `Cargando ${track.name}`;
   let got = 0; const all = SIZE[track.id] + SIZE[CARS[carIdx].id], on = (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; };
@@ -50,7 +50,7 @@ function respawn() { bank(score.finish('fin')); if (mode.laps) { place(map.neare
 const bestKey = () => `best-${track.id}`, best = () => store.get(bestKey(), { drift: 0, timed: 0 });
 function menuUi() {
   const c = CARS[carIdx]; $('carName').textContent = c.name; $('carKind').textContent = `${carIdx + 1} de ${CARS.length}`;
-  const bars = [['Potencia', (c.power - 7) / 4.6], ['Velocidad', (c.top - 42) / 30], ['Agarre', (c.grip - 1.05) / .37], ['Agilidad', (c.turn - .7) / .5]];
+  const bars = [['Potencia', (c.power - 7) / 5], ['Velocidad', (c.top - 42) / 31], ['Agarre', (c.grip - 1.05) / .39], ['Agilidad', (c.turn - .65) / .57]];
   if (!$('stats').children.length) $('stats').innerHTML = bars.map(([n]) => `<div><dt>${n}</dt><dd><i></i></dd></div>`).join('');
   $('stats').querySelectorAll('i').forEach((e, i) => { e.style.width = clamp(bars[i][1], .08, 1) * 100 + '%'; });
   const b = best(); $('record').textContent = b.drift ? `Mejor drift aquí: ${fmt(b.drift)}${b.timed ? `. Mejor en 90 segundos: ${fmt(b.timed)}` : ''}${b.race ? `. Mejor carrera: ${clockText(b.race)}` : ''}` : 'Todavía no tienes récord en esta pista.';
