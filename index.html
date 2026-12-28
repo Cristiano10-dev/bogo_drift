@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bogo Drift</title>
-<meta name="claude:search" content="Juego de drift en 3D para el navegador. Se elige entre siete autos japoneses y dos pistas, y se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de drift en 3D para el navegador. Se elige entre 37 autos y 8 pistas, y se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14181d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
@@ -26,10 +26,10 @@
   <section class="car" aria-label="Auto">
     <h2 id="carName"></h2>
     <dl id="stats"></dl>
-    <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><span id="carKind"></span><button id="next" aria-label="Auto siguiente">›</button></div>
+    <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><button id="carKind"></button><button id="next" aria-label="Auto siguiente">›</button></div>
   </section>
   <section class="race glass" aria-label="Partida">
-    <fieldset id="tracks"><legend>Pista</legend></fieldset>
+    <div class="pista"><p class="lab">Pista</p><button id="trackBtn" aria-label="Elegir pista"></button></div>
     <fieldset id="modes"><legend>Modo</legend></fieldset>
     <div class="opts"><button class="setup" id="setupBtn"><span>Ayuda de drift</span><b id="assistName"></b></button><button class="setup"><span>Ambiente</span><b id="ambName"></b></button></div>
     <div id="room" hidden><p><span>Sala</span><b id="roomCode"></b><button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
@@ -61,6 +61,8 @@
 
 <dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
 <dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
+<dialog id="carBox" class="wide"><div class="top"><h2>Elige tu auto</h2><button class="close">Cerrar</button></div><div id="cars"></div></dialog>
+<dialog id="trackBox" class="wide"><div class="top"><h2>Elige la pista</h2><button class="close">Cerrar</button></div><fieldset id="tracks"></fieldset></dialog>
 <dialog id="setup"><h2>Ayuda de drift</h2>
   <div id="assist" class="trio"></div><p id="assistNote" class="note"></p>
   <div id="sliders"></div>

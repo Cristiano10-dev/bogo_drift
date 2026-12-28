@@ -65,7 +65,7 @@ for (const spec of CARS) test(`${spec.id}: en manual se sostiene contravolantean
 test('carrera: los rivales completan vueltas y los atajos no cuentan', () => {
   for (const T of TRACKS) {
     const b = zlib.gunzipSync(fs.readFileSync(new URL(`../public/tracks/${T.id}.map.bin`, import.meta.url))), map = new TrackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), T.line), n = map.nearest(...map.line[0]), bot = new Bot(CARS[2], map, 1, 1, 'x'); bot.place(n, 0);
-    let t = 0; while (!bot.finish && t < 110) { bot.step(true, t, 0); t += STEP; } assert.ok(bot.finish > 30, `${T.id} ${t}`);
+    let t = 0; while (!bot.finish && t < 260) { bot.step(true, t, 0); t += STEP; } assert.ok(bot.finish > 30, `${T.id} ${t}`);
     const p = new Progress(map, 3); p.reset(...map.line[0]); p.update(...map.line[300]); assert.ok(p.dist < 40);
   }
 });

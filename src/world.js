@@ -71,7 +71,7 @@ export class World {
           if (T.baked) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
         }
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|MountainsPalette$|MiscTrack\.?002/.test(o.name);
+        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
       this.tracks.set(T.id, { group: g, map, glow: [...mats.values()].filter((m) => m.name === 'glow') });
     }

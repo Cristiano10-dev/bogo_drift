@@ -1,5 +1,8 @@
 import LINES from './lines.js';
 
+// La salida va unos 40 m antes de la meta original, lejos de sus torres
+const back = (l) => [...l.slice(-3), ...l.slice(0, -3)];
+
 // power: aceleración motriz máx (m/s²) · grip: agarre lateral (g) · steer: ángulo de dirección (rad)
 // slide: cuánto suelta la cola con gas (0-1) · turn: agilidad en guiñada
 export const CARS = [
@@ -21,6 +24,25 @@ export const CARS = [
   { id: 'wrx', name: 'Impreza WRX STi', kind: 'Subaru', power: 10.3, top: 63, grip: 1.4, steer: 0.6, slide: 0.55, turn: 0.98, author: 'Car2022', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/subaru-impreza-wrx-sti-gdb-0e51cd4c51274256b658ee4b423610cf' },
   { id: 'challenger', name: 'Challenger SRT', kind: 'Dodge', power: 11.8, top: 72, grip: 1.3, steer: 0.55, slide: 0.64, turn: 0.82, author: 'Lambo_SC04', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/free-dodge-challenger-srt-38a1fd572beb433fa2d26d8c1070c8fa' },
   { id: 'cedric', name: 'Cedric VIP', kind: 'Nissan', power: 9.1, top: 60, grip: 1.24, steer: 0.6, slide: 0.6, turn: 0.84, author: 'Car2022', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/nissan-cedric-brougham-hy33-47a007c39a014211bbd38f60910608b0' },
+  { id: 'e30', name: 'M3 E30', kind: 'BMW', power: 9.0, top: 59, grip: 1.3, steer: 0.65, slide: 0.56, turn: 1.12, author: 'Martin Trafas', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/free-bmw-m3-e30-ac3c7013434e403e8faff87948caf422' },
+  { id: 'e30s', name: 'M3 E30 con bici', kind: 'BMW', power: 8.8, top: 57, grip: 1.26, steer: 0.65, slide: 0.57, turn: 1.08, author: 'Myedsu', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-m3-coupe-e30-stance-style-e622086e10a947739c3de39c51abacb2' },
+  { id: 'e36s', name: 'Serie 3 E36', kind: 'BMW', power: 9.6, top: 61, grip: 1.31, steer: 0.65, slide: 0.57, turn: 1.05, author: 'Black Snow', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-3-series-e36-street-13d0a12ecda04317b96ce1e618300412' },
+  { id: 'e34', name: 'Serie 5 E34', kind: 'BMW', power: 9.2, top: 62, grip: 1.28, steer: 0.61, slide: 0.58, turn: 0.92, author: 'Myedsu', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-e34-stance-style-ffe1a3a1bcb34e0bb80f1aa41c9edb46' },
+  { id: 'e39', name: 'M5 E39', kind: 'BMW', power: 10.3, top: 67, grip: 1.33, steer: 0.6, slide: 0.58, turn: 0.92, author: 'Black Snow', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-e39-free-531a5a93da5d493d9918eb36f011c20d' },
+  { id: 'e92', name: 'M3 E92', kind: 'BMW', power: 10.6, top: 68, grip: 1.38, steer: 0.61, slide: 0.57, turn: 0.99, author: 'Black Snow', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-m3-e92-stance-c35a14d811b042d792a6da69381f7f80' },
+  { id: 'f22', name: 'F22 Eurofighter', kind: 'BMW', power: 11.0, top: 66, grip: 1.41, steer: 0.65, slide: 0.6, turn: 1.06, author: 'autoNgraphic', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-f22-eurofighter-free-d4ffe0df9066481fa028eb1e1348c4b0' },
+  { id: 'm4', name: 'M4 F82', kind: 'BMW', power: 11.0, top: 69, grip: 1.4, steer: 0.6, slide: 0.59, turn: 0.97, author: 'Black Snow', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-m4-f82-8e87379f40fd40dcac0a751e22c1a188' },
+  { id: 'g82', name: 'M4 G82 Adro', kind: 'BMW', power: 11.5, top: 71, grip: 1.42, steer: 0.59, slide: 0.6, turn: 0.95, author: 'vecarz', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-g82-m4-with-adro-kit-2022-wwwvecarzcom-bdea1df6c22e4efd9b01a52034789fd7' },
+  { id: 'm4csl', name: 'M4 CSL', kind: 'BMW', power: 11.7, top: 72, grip: 1.44, steer: 0.59, slide: 0.58, turn: 0.97, author: 'Black Snow', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/bmw-m4-csl-2023-26d05968e63b4fc28205cbb9abb0ea41' },
+  { id: 'evo6', name: 'Lancer Evolution VI', kind: 'Mitsubishi', power: 10.2, top: 63, grip: 1.41, steer: 0.61, slide: 0.54, turn: 1.02, author: 'vecarz', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/c3d5dcd8ff724bc88c46760d92fc5188' },
+  { id: 'rwb', name: '911 RWB', kind: 'Porsche', power: 11.2, top: 69, grip: 1.43, steer: 0.59, slide: 0.62, turn: 0.99, author: 'autoNgraphic', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/porsche-911-rauh-welt-free-0e1f5e1c0ddc4c3f88b8484461146a79' },
+  { id: 'camaro', name: 'Camaro Pro Touring', kind: 'Chevrolet', power: 11.0, top: 67, grip: 1.29, steer: 0.57, slide: 0.63, turn: 0.86, author: 'everhard', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/1970-chevrolet-camaro-pro-touring-dfad2dbf7db0401bb4cad60f657ff765' },
+  { id: 'gt500', name: 'Mustang Shelby GT500', kind: 'Ford', power: 11.9, top: 72, grip: 1.33, steer: 0.57, slide: 0.64, turn: 0.87, author: 'Jiaxing', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/ford-mustang-shelby-gt500-0eaa7a16796540f29461ddae05ecdeb3' },
+  { id: 'charger', name: 'Ice Charger', kind: 'Dodge', power: 12.0, top: 71, grip: 1.27, steer: 0.55, slide: 0.65, turn: 0.8, author: 'kevin (ケビン)', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/ff-8-dominic-torettos-ice-dodge-charger-ffb8bead6c2642bbbd02a71b0b19e5b9' },
+  { id: 'f40', name: 'F40', kind: 'Ferrari', power: 11.6, top: 73, grip: 1.4, steer: 0.58, slide: 0.6, turn: 1.0, author: 'Black Snow', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70' },
+  { id: 'c8', name: 'Corvette C8', kind: 'Chevrolet', power: 11.6, top: 73, grip: 1.43, steer: 0.58, slide: 0.58, turn: 0.98, author: 'Hari Prasath R', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/2019-chevrolet-corvette-c8-stingray-790c40ccff6843eab0b7b4bd18421ff8' },
+  { id: 'r34v', name: 'Skyline R34 Bayside', kind: 'Nissan', power: 11.7, top: 70, grip: 1.42, steer: 0.58, slide: 0.57, turn: 0.91, author: 'vecarz', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/nissan-skyline-r34-gtr-2002-wwwvecarzcom-03907515f2e24316b6fefa3ebdd4dd0a' },
+  { id: 'satsuma', name: 'Datsun 100A', kind: 'Datsun', power: 7.9, top: 48, grip: 1.2, steer: 0.69, slide: 0.55, turn: 1.22, author: 'Viewman', license: 'CC BY 4.0', url: 'https://sketchfab.com/3d-models/satsuma-gt-datsun-100a-23c95378004c464a82d277df05149ba2' },
 ];
 
 // line: eje de la pista en celdas del mapa físico (0.5 m), en el sentido de marcha
@@ -44,5 +66,25 @@ export const TRACKS = [
     id: 'puerto', name: 'Puerto Industrial', place: 'Muelle de contenedores', author: 'Bogo Drift', own: true,
     sky: ['#5e8fb5', '#dfe3df', '#8c8d88'], sun: [-0.5, 0.6, 0.5], sunColor: '#fff2de', sunPower: 2.6, ambient: 1.3, fog: [220, 1000], smoke: '#f1f2f2',
     line: LINES.puerto,
+  },
+  {
+    id: 'nevado', name: 'Paso Nevado', place: 'Montaña con nieve y túnel', author: 'Danny Schellhammer y Andrew Sumner', license: 'Licencia Arte Libre', url: 'https://github.com/fmirus/torcs-1.3.7', laps: 1,
+    sky: ['#6ea3cc', '#eef3f7', '#dfe7ee'], sun: [0.45, 0.6, 0.4], sunColor: '#fff6e8', sunPower: 1.9, ambient: 1.5, fog: [260, 1300], smoke: '#ffffff',
+    line: back(LINES.nevado),
+  },
+  {
+    id: 'ciudad', name: 'Circuito Ciudad', place: 'Calles y edificios', author: 'Andrew Sumner y Bernhard Wymann', license: 'Licencia Arte Libre', url: 'https://github.com/fmirus/torcs-1.3.7', laps: 1,
+    sky: ['#4f93c9', '#d9e5ea', '#8a9a6a'], sun: [-0.4, 0.7, 0.45], sunColor: '#fff3e0', sunPower: 2.5, ambient: 1.4, fog: [320, 1700], smoke: '#f2f3f3',
+    line: back(LINES.ciudad),
+  },
+  {
+    id: 'canon', name: 'Cañón Rocoso', place: 'Valle entre rocas', author: 'Eric Espie y Bernhard Wymann', license: 'Licencia Arte Libre', url: 'https://github.com/fmirus/torcs-1.3.7', laps: 1,
+    sky: ['#5d93c0', '#efe0c8', '#8d7f55'], sun: [0.5, 0.6, -0.4], sunColor: '#ffeccc', sunPower: 2.7, ambient: 1.35, fog: [260, 1300], smoke: '#f6f0e6',
+    line: back(LINES.canon),
+  },
+  {
+    id: 'bosque', name: 'Bosque Ruudskogen', place: 'Campo noruego', author: 'Tor Arne Hustvedt y Bernhard Wymann', license: 'Licencia Arte Libre', url: 'https://github.com/fmirus/torcs-1.3.7', laps: 1,
+    sky: ['#5a97c4', '#dfe8e2', '#7f8a55'], sun: [-0.5, 0.62, -0.35], sunColor: '#fff1da', sunPower: 2.6, ambient: 1.4, fog: [280, 1500], smoke: '#f2f4f2',
+    line: back(LINES.bosque),
   },
 ];

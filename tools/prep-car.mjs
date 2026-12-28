@@ -6,12 +6,13 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { metalRough, dequantize, weld, simplifyPrimitive, prune, dedup, textureCompress, meshopt } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import draco3d from 'draco3dgltf';
 
 const [, , src, dst, optJson = '{}'] = process.argv;
 const o = { length: 4.6, fwd: 1, tris: 80000, tex: 1024, calipers: /caliper/i, ...JSON.parse(optJson) };
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
-  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  .registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder, 'draco3d.decoder': await draco3d.createDecoderModule() });
 const doc = await io.read(src);
 // Autos CAD: colores planos en spec/gloss con valores sRGB sin linealizar. metalRough() los dejaría blancos.
 const flat = new Map();
@@ -24,6 +25,7 @@ for (const m of doc.getRoot().listMaterials()) {
 }
 await doc.transform(metalRough(), dequantize());
 const root = doc.getRoot();
+root.listExtensionsUsed().filter((e) => e.extensionName === 'KHR_draco_mesh_compression').forEach((e) => e.dispose());
 for (const [m, v] of flat) m.setBaseColorTexture(null).setMetallicRoughnessTexture(null).setBaseColorFactor(v.c).setMetallicFactor(v.m).setRoughnessFactor(v.r).setEmissiveFactor([0, 0, 0]).setExtension('KHR_materials_ior', null).setDoubleSided(true);
 
 // 1. Hornear todo a espacio mundo, una sopa de triángulos por material

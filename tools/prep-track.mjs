@@ -20,6 +20,11 @@ const CFG = {
     asphalt: /^Road_road|^Asphalt/, kerb: /^kerbs/i, off: /^Sands/,
     ignore: /advground|uluru - start|Uluru_mountain|Character|Flag/i, mask: /$^/,
   },
+  // Pistas de TORCS (convertidas con torcs2glb.py). El asfalto manda sobre el terreno: hay túneles.
+  nevado: { scale: 1.15, cell: 0.5, torcs: true, asphalt: /^road|^concrete2/, kerb: /$^/, off: /^snow|^ice|cliff|rockwall/, ignore: /tree|arbor|SEATS|background/i, mask: /$^/ },
+  ciudad: { scale: 1.15, cell: 0.5, torcs: true, reach: 700, asphalt: /asphalt|tr_road/, kerb: /$^/, off: /grass|sand/, ignore: /tr_spec|barr1|arbor|tree/i, mask: /$^/ },
+  canon: { scale: 1.15, cell: 0.5, torcs: true, asphalt: /^road|^asp_n|asconcr|asasphr/, kerb: /$^/, off: /grass|sand|gconcrete|rockg/, ignore: /tree|arbor/i, mask: /$^/ },
+  bosque: { scale: 1.15, cell: 0.5, torcs: true, asphalt: /^road0[13]|road_edge|^concrete/, kerb: /$^/, off: /grass|sand|road02/, ignore: /tree|arb|lave/i, mask: /$^/ },
 };
 const [, , id, src, out] = process.argv, C = CFG[id];
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
@@ -28,6 +33,11 @@ const doc = await io.read(src), root = doc.getRoot(), scene = root.listScenes()[
 await doc.transform(dequantize());
 if (C.scale !== 1) { const w = doc.createNode('root').setScale([C.scale, C.scale, C.scale]); scene.listChildren().forEach((n) => w.addChild(n)); scene.addChild(w); }
 
+if (C.torcs) { // recorta al circuito más 70 m
+  C.pts = JSON.parse(fs.readFileSync(src.replace(/\.glb$/, '.line.json'))).map((p) => p.map((v) => v * C.scale));
+  const b = [1e9, 1e9, -1e9, -1e9]; scene.traverse((n) => { if (!n.getMesh() || !C.asphalt.test(n.getName())) return; const M = n.getWorldMatrix()[0], P = n.getMesh().listPrimitives()[0].getAttribute('POSITION'), v = []; for (let i = 0; i < P.getCount(); i++) { P.getElement(i, v); b[0] = Math.min(b[0], v[0] * M); b[1] = Math.min(b[1], v[2] * M); b[2] = Math.max(b[2], v[0] * M); b[3] = Math.max(b[3], v[2] * M); } });
+  C.box = [b[0] - 70, b[1] - 70, b[2] + 70, b[3] + 70].map(Math.round);
+}
 const [X0, Z0, X1, Z1] = C.box, W = Math.round((X1 - X0) / C.cell) + 1, H = Math.round((Z1 - Z0) / C.cell) + 1, NO = -1e9;
 const hgt = new Float32Array(W * H).fill(NO), surf = new Uint8Array(W * H), solid = new Uint8Array(W * H);
 const tris = (re, fn) => scene.traverse((n) => {
@@ -54,6 +64,7 @@ tris(isGround, (a, b, c, name) => {
       const u = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / D, v = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / D;
       if (u < -.01 || v < -.01 || u + v > 1.01) continue;
       const y = a[1] + u * (b[1] - a[1]) + v * (c[1] - a[1]), k = z * W + x;
+      if (C.torcs) { const had = surf[k]; if (!had || (type < 3 && had === 3) || ((type < 3) === (had < 3) && y > hgt[k] && (type === 3 || y < hgt[k] + 2))) { hgt[k] = y; surf[k] = type; } else if (type < 3 && had < 3 && y < hgt[k] - 2) hgt[k] = y; continue; }
       if (y > hgt[k] + (type === 3 ? 0.03 : -0.03)) { hgt[k] = Math.max(y, hgt[k]); surf[k] = type; }
     }
 });
@@ -61,6 +72,18 @@ for (let it = 0; it < 3; it++) { // rellenar rendijas
   const h2 = hgt.slice();
   for (let z = 1; z < H - 1; z++) for (let x = 1; x < W - 1; x++) { const k = z * W + x; if (hgt[k] !== NO) continue; let s = 0, n = 0, t = 0; for (const d of [-1, 1, -W, W]) if (hgt[k + d] !== NO) { s += hgt[k + d]; n++; t = surf[k + d]; } if (n > 1) { h2[k] = s / n; surf[k] = t; } }
   hgt.set(h2);
+}
+if (C.torcs) { // encaja el eje del XML sobre el asfalto: primero grueso, luego fino, premiando ir por el centro
+  const P = C.pts, st = Math.max(1, Math.floor(P.length / 160)), road = (x, z) => { const i = Math.round((x - X0) / C.cell), j = Math.round((z - Z0) / C.cell); return i >= 0 && j >= 0 && i < W && j < H && surf[j * W + i] === 1 ? 1 : 0; };
+  const mid = (x, z) => road(x, z) * (1 + road(x + 3, z) + road(x - 3, z) + road(x, z + 3) + road(x, z - 3)); let best = [-1];
+  for (const sg of [-1, 1]) { const score = (dx, dz, f) => { let s = 0; for (let i = 0; i < P.length; i += st) s += f(P[i][0] + dx, sg * P[i][1] + dz); return s; }, xs = P.map((p) => p[0]), ys = P.map((p) => sg * p[1]), x0 = X0 - Math.min(...xs), z0 = Z0 - Math.min(...ys); let c = [-1];
+    for (let dx = x0; dx < x0 + (C.reach ?? 200); dx += 3) for (let dz = z0; dz < z0 + (C.reach ?? 200); dz += 3) { const s = score(dx, dz, road); if (s > c[0]) c = [s, dx, dz]; }
+    let g = [-1]; for (let dx = c[1] - 6; dx <= c[1] + 6; dx += .5) for (let dz = c[2] - 6; dz <= c[2] + 6; dz += .5) { const s = score(dx, dz, mid); if (s > g[0]) g = [s, dx, dz]; } if (c[0] > best[0]) best = [c[0], g[1], g[2], sg]; }
+  const line = P.slice(0, -1).filter((_, i) => i % 3 === 0).map(([x, y]) => [x + best[1], best[3] * y + best[2]]), on = P.filter(([x, y]) => road(x + best[1], best[3] * y + best[2])).length / P.length;
+  const out2 = 'src/lines.js', prev = (await import('../src/lines.js')).default; prev[id] = line.map(([x, z]) => [Math.round((x - X0) / C.cell * 10) / 10, Math.round((z - Z0) / C.cell * 10) / 10]);
+  fs.writeFileSync(out2, `// Generado por tools/make-tracks.mjs y tools/prep-track.mjs\nexport default ${JSON.stringify(prev)};\n`); console.log('  eje sobre asfalto', (on * 100).toFixed(1) + '%', 'lado', best[3]);
+  const near = new Uint8Array(W * H), R = 45 / C.cell; for (const [x, z] of line) { const a = Math.round((x - X0) / C.cell), c = Math.round((z - Z0) / C.cell); for (let j = Math.max(0, c - R); j <= Math.min(H - 1, c + R); j += 1) for (let i = Math.max(0, a - R); i <= Math.min(W - 1, a + R); i++) if ((i - a) ** 2 + (j - c) ** 2 < R * R) near[j * W + i] = 1; }
+  for (let k = 0; k < W * H; k++) if (!near[k]) { hgt[k] = NO; surf[k] = 0; }
 }
 // Obstáculos: vacío, pendientes fuertes y cualquier objeto entre 25 cm y 1.5 m sobre el suelo
 for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
@@ -91,14 +114,17 @@ for (let z = 0; z < H; z++) edt(W, (i) => dist[z * W + i], (i, v) => { dist[z * 
 
 // Binario: cabecera 7×float32 + altura int16 (mm×5) + superficie u8 + distancia u8 (×0.04 m)
 let mnY = 1e9; for (const h of hgt) if (h !== NO && h < mnY) mnY = h;
-const head = new Float32Array([W, H, C.cell, X0, Z0, mnY, 0]), Hi = new Uint16Array(W * H), Di = new Uint8Array(W * H);
-for (let i = 0; i < W * H; i++) { Hi[i] = hgt[i] === NO ? 0 : Math.min(65535, (hgt[i] - mnY) * 200); Di[i] = Math.min(255, Math.sqrt(dist[i]) * C.cell / 0.04); }
-const raw = Buffer.concat([head, Hi, surf, Di].map((a) => Buffer.from(a.buffer)));
+// Las de TORCS se recortan a la zona transitable
+let cx0 = 0, cz0 = 0, cw = W, ch = H; if (C.torcs) { let a = W, b = H, c = 0, d = 0; for (let k = 0; k < W * H; k++) if (surf[k]) { const x = k % W, z = (k / W) | 0; a = Math.min(a, x); b = Math.min(b, z); c = Math.max(c, x); d = Math.max(d, z); } cx0 = Math.max(0, a - 6); cz0 = Math.max(0, b - 6); cw = Math.min(W, c + 7) - cx0; ch = Math.min(H, d + 7) - cz0; }
+const head = new Float32Array([cw, ch, C.cell, X0 + cx0 * C.cell, Z0 + cz0 * C.cell, mnY, 0]), Hi = new Uint16Array(cw * ch), Di = new Uint8Array(cw * ch), Su = new Uint8Array(cw * ch);
+for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { const k = (j + cz0) * W + i + cx0, o = j * cw + i; Su[o] = surf[k]; Hi[o] = hgt[k] === NO ? 0 : Math.min(65535, Math.round((hgt[k] - mnY) * (C.torcs ? 50 : 200)) * (C.torcs ? 4 : 1)); Di[o] = Math.min(255, Math.sqrt(dist[k]) * C.cell / 0.04); }
+if (C.torcs) { const { default: L } = await import(`../src/lines.js?${Date.now()}`); L[id] = L[id].map(([x, z]) => [Math.round((x - cx0) * 10) / 10, Math.round((z - cz0) * 10) / 10]); fs.writeFileSync('src/lines.js', `// Generado por tools/make-tracks.mjs y tools/prep-track.mjs\nexport default ${JSON.stringify(L)};\n`); }
+const raw = Buffer.concat([head, Hi, Su, Di].map((a) => Buffer.from(a.buffer)));
 fs.writeFileSync(`${out}/${id}.map.bin`, zlib.gzipSync(raw, { level: 9 }));
 
 if (process.env.DEBUG_PNG) {
   const px = Buffer.alloc(W * H * 3);
-  for (let i = 0; i < W * H; i++) { const c = solid[i] ? [230, 40, 60] : [[0, 0, 0], [90, 90, 100], [240, 240, 240], [120, 160, 80]][surf[i]], s = .6 + .4 * Math.min(1, Di[i] / 60); for (let j = 0; j < 3; j++) px[i * 3 + j] = c[j] * s; }
+  for (let i = 0; i < W * H; i++) { const c = solid[i] ? [230, 40, 60] : [[0, 0, 0], [90, 90, 100], [240, 240, 240], [120, 160, 80]][surf[i]], s = .6 + .4 * Math.min(1, Math.sqrt(dist[i]) * C.cell / 2.4); for (let j = 0; j < 3; j++) px[i * 3 + j] = c[j] * s; }
   await sharp(px, { raw: { width: W, height: H, channels: 3 } }).png().toFile(process.env.DEBUG_PNG);
 }
 

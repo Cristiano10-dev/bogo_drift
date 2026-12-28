@@ -1,6 +1,6 @@
 # Bogo Drift
 
-Juego web de drift en 3D (Three.js + Vite) con 18 autos y 4 pistas.
+Juego web de drift en 3D (Three.js + Vite) con 37 autos y 8 pistas.
 
 ```bash
 npm install
@@ -46,7 +46,7 @@ Primero intenta conexión directa entre navegadores (WebRTC, `src/net.js`; PeerJ
 
 `public/` tiene versiones optimizadas; los GLB originales no están en el repo. Se regeneran con `tools/build-cars.sh <carpeta>` y `tools/prep-track.mjs`.
 
-Monte Sakura y Puerto Industrial son originales y se generan con `node tools/make-tracks.mjs`.
+Monte Sakura y Puerto Industrial son originales y se generan con `node tools/make-tracks.mjs`. Paso Nevado, Circuito Ciudad, Cañón Rocoso y Bosque Ruudskogen vienen de TORCS, con Licencia Arte Libre (`public/tracks/LICENCIAS.md`).
 
 El resto son de sus autores en Sketchfab (lista completa con licencias en `src/data.js` y en Créditos dentro del juego). **Mona Lisa S15, Supra Itasha y Cougar Circuit son de uso no comercial (CC BY-NC / BY-NC-SA).**
 
@@ -56,3 +56,5 @@ El resto son de sus autores en Sketchfab (lista completa con licencias en `src/d
 2. En **Actions → Publicar en GitHub Pages**, pulsa **Run workflow**. Después se publica solo con cada push a la rama principal.
 
 Skyline R34, RX-7 FD, RX-7 FC, Silvia S14, 911 Turbo, NSX, MX-5, Civic, Impreza, Challenger y Cedric (todos CC BY 4.0) se tomaron de las versiones ya adaptadas en [shahidfoy/TheOpenSpace](https://github.com/shahidfoy/TheOpenSpace) (`public/cars`) y se volvieron a optimizar con `tools/prep-car.mjs`. Las marcas y nombres pertenecen a sus fabricantes; el juego no tiene relación con ellos.
+
+Los BMW, el Lancer Evolution VI, el 911 RWB, el Camaro, el Mustang, el Charger, el F40, el Corvette, el R34 Bayside y el Datsun 100A son CC BY 4.0. Autor y enlace de cada uno están en `src/data.js` y en Créditos.
