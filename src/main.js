@@ -11,7 +11,7 @@ import { ROAD } from './map.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const RAD = 180 / Math.PI, MODES = [{ id: 'free', name: 'Libre', note: 'Sin límite de tiempo' }, { id: 'timed', name: '90 segundos', note: 'Suma puntos', secs: 90 }, { id: 'race', name: 'Carrera', note: '3 vueltas', laps: 3 }];
+const RAD = 180 / Math.PI, MODES = [{ id: 'free', name: 'Libre', note: 'Sin límite de tiempo' }, { id: 'timed', name: '90 seg', note: 'Suma puntos', secs: 90 }, { id: 'race', name: 'Carrera', note: '3 vueltas', laps: 3 }];
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bogo-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } } };
 
 const lite = matchMedia('(pointer:coarse)').matches;
@@ -55,7 +55,8 @@ function menuUi() {
   $('stats').querySelectorAll('i').forEach((e, i) => { e.style.width = clamp(bars[i][1], .08, 1) * 100 + '%'; });
   const b = best(); $('record').textContent = b.drift ? `Mejor drift aquí: ${fmt(b.drift)}${b.timed ? `. Mejor en 90 segundos: ${fmt(b.timed)}` : ''}${b.race ? `. Mejor carrera: ${clockText(b.race)}` : ''}` : 'Todavía no tienes récord en esta pista.';
 }
-const radios = (el, name, list, cur, cb) => { el.insertAdjacentHTML('beforeend', list.map((o) => `<label><input type="radio" name="${name}" value="${o.id}" ${o === cur ? 'checked' : ''}>${o.name}<small>${o.place ?? o.note}</small></label>`).join('')); el.addEventListener('change', (e) => cb(list.find((o) => o.id === e.target.value))); };
+const outline = (l) => { const x = l.map((p) => p[0]), y = l.map((p) => p[1]), a = Math.min(...x) - 14, b = Math.min(...y) - 14; return `<svg viewBox="${a} ${b} ${Math.max(...x) - a + 14} ${Math.max(...y) - b + 14}" aria-hidden="true"><path d="M${l.map((p) => p.join(' ')).join('L')}Z" vector-effect="non-scaling-stroke" style="stroke-width:3"/></svg>`; };
+const radios = (el, name, list, cur, cb) => { el.insertAdjacentHTML('beforeend', list.map((o) => `<label><input type="radio" name="${name}" value="${o.id}" ${o === cur ? 'checked' : ''}>${o.line ? outline(o.line) : ''}${o.name}<small>${o.place ?? o.note}</small></label>`).join('')); el.addEventListener('change', (e) => cb(list.find((o) => o.id === e.target.value))); };
 radios($('tracks'), 'track', TRACKS, track, (t) => { track = t; store.set('track', t.id); if (net.host) net.setup(track.id, mode.id); loadTrack(); });
 radios($('modes'), 'mode', MODES, mode, (m) => { mode = m; store.set('mode', m.id); if (net.host) net.setup(track.id, mode.id); });
 $('prev').onclick = () => pickCar(carIdx - 1); $('next').onclick = () => pickCar(carIdx + 1);
@@ -237,12 +238,16 @@ const mini = {
 };
 
 // ---------- Cámara ----------
-let camPos = null, camYaw = 0, look = new THREE.Vector3(), shake = 0, orbit = .7;
+let camPos = null, camYaw = 0, look = new THREE.Vector3(), shake = 0, orbit = 0;
 function camera(p, dt) {
   const cam = world.camera, at = new THREE.Vector3(p.x, view.group.position.y, p.z);
   if (screen !== 'play') {
-    orbit += dt * .16; const portrait = innerWidth < 861, y = p.yaw + orbit, deck = $('menu').querySelector('.deck').offsetHeight, d = clamp(5.4 / Math.max(.32, 1 - (deck + 50) / innerHeight), 5.6, 13) * (portrait ? 1.0 : .78); cam.position.set(p.x + Math.sin(y) * d, at.y + 1.5, p.z + Math.cos(y) * d); cam.position.y = Math.max(cam.position.y, map.height(cam.position.x, cam.position.z) + .5);
-    cam.lookAt(at.x, at.y + .55, at.z); fov(42); cam.setViewOffset(innerWidth, innerHeight, 0, deck / 2 - 20, innerWidth, innerHeight); camPos = null; return;
+    // El auto queda centrado en el hueco libre que dejan los paneles; la cámara se mece despacio frente a él
+    const W = innerWidth, H = innerHeight, tall = W < 861 && H > 520, pan = $('menu').querySelector('.race').getBoundingClientRect(), on = screen === 'menu' && pan.width;
+    const box = !on ? [0, 0, W, H] : tall ? [0, H * .13, W, pan.top] : [W * .1, 0, pan.left, H], cx = (box[0] + box[2]) / 2, cy = (box[1] + box[3]) / 2 + (tall ? 0 : H * -.02);
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) orbit += dt * .22; const y = p.yaw + .72 + Math.sin(orbit) * .34, FOV = 30, d = clamp(5.9 * H / (2 * Math.tan(FOV / 2 / RAD) * (box[2] - box[0])), 7.5, 24);
+    cam.position.set(p.x + Math.sin(y) * d, at.y + .9 + d * .055, p.z + Math.cos(y) * d); cam.position.y = Math.max(cam.position.y, map.height(cam.position.x, cam.position.z) + .4);
+    cam.lookAt(at.x, at.y + .6, at.z); fov(FOV); cam.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H); camPos = null; return;
   }
   if (cam.view) cam.clearViewOffset();
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), b = car.speed > 4 && car.vf > 0 ? clamp(car.beta, -1, 1) : 0;

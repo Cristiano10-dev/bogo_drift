@@ -23,21 +23,19 @@
     <h1 class="logo">Bogo Drift</h1>
     <button id="credits" class="link">Créditos</button>
   </header>
-  <div class="deck">
-    <div class="car">
-      <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><button id="next" aria-label="Auto siguiente">›</button><span id="carKind"></span></div>
-      <h2 id="carName"></h2>
-      <dl id="stats"></dl>
-      <div class="opts"><button class="setup" id="setupBtn">Ayuda de drift: <b id="assistName"></b></button><button class="setup">Ambiente: <b id="ambName"></b></button></div>
-    </div>
-    <div class="race">
-      <fieldset id="tracks"><legend>Pista</legend></fieldset>
-      <fieldset id="modes"><legend>Modo</legend></fieldset>
-      <div id="room" hidden><p>Sala <b id="roomCode"></b> <button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
-      <div class="gos"><button id="go">Salir a pista</button><button id="online">Jugar en línea</button></div>
-      <p id="record"></p>
-    </div>
-  </div>
+  <section class="car" aria-label="Auto">
+    <h2 id="carName"></h2>
+    <dl id="stats"></dl>
+    <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><span id="carKind"></span><button id="next" aria-label="Auto siguiente">›</button></div>
+  </section>
+  <section class="race glass" aria-label="Partida">
+    <fieldset id="tracks"><legend>Pista</legend></fieldset>
+    <fieldset id="modes"><legend>Modo</legend></fieldset>
+    <div class="opts"><button class="setup" id="setupBtn"><span>Ayuda de drift</span><b id="assistName"></b></button><button class="setup"><span>Ambiente</span><b id="ambName"></b></button></div>
+    <div id="room" hidden><p><span>Sala</span><b id="roomCode"></b><button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
+    <div class="gos"><button id="go">Salir a pista</button><button id="online">Jugar en línea</button></div>
+    <p id="record"></p>
+  </section>
 </main>
 
 <div id="hud" aria-hidden="true">
