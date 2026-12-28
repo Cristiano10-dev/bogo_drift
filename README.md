@@ -35,3 +35,8 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
 `public/` tiene versiones optimizadas; los GLB originales no están en el repo. Se regeneran con `tools/build-cars.sh <carpeta>` y `tools/prep-track.mjs`.
 
 Son de sus autores en Sketchfab (lista completa con licencias en `src/data.js` y en Créditos dentro del juego). **Mona Lisa S15, Supra Itasha y Cougar Circuit son de uso no comercial (CC BY-NC / BY-NC-SA).**
+
+## Publicar en GitHub Pages
+
+1. En GitHub: **Settings → Pages → Source: GitHub Actions** (una sola vez).
+2. En **Actions → Publicar en GitHub Pages**, pulsa **Run workflow**. Después se publica solo con cada push a la rama principal.
