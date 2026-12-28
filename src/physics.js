@@ -12,8 +12,11 @@ const GEARS = [0, 0.17, 0.29, 0.43, 0.6, 0.79, 1.02];
 // Curva de fuerza lateral normalizada: pico cerca de 9° y meseta de deslizamiento controlable
 const tyre = (a) => { const s = Math.abs(a) / 0.155; return Math.sign(a) * (s < 1 ? s * (1.5 - 0.5 * s * s) : 0.84 + 0.16 / (1 + (s - 1) * 1.6)); };
 
+// Ayudas de drift, de 0 a 1: contravolante automático, control de ángulo (evita trompos) y conservar velocidad
+export const ASSIST = { full: { counter: 1, angle: 1, speed: 1 }, manual: { counter: 0, angle: 0, speed: 0 } };
+
 export class Car {
-  constructor(spec, map) { this.spec = spec; this.map = map; this.reset(0, 0, 0); }
+  constructor(spec, map, assist = ASSIST.full) { this.spec = spec; this.map = map; this.assist = assist; this.reset(0, 0, 0); }
   reset(x, z, yaw) {
     Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, stopT: 0, drift: 0, on: false, target: 0, hold: 0, push: 0 });
     this.y = this.map.height(x, z);
@@ -43,12 +46,13 @@ export class Car {
     if (this.throttle > 0.1 || (this.brake < 0.05 && vf > -0.3)) this.reverse = false;
 
     this.#driftState(dt, beta, vf, speed);
-    const D = this.drift;
+    const H = this.assist, D = this.drift * H.angle; // D: cuánto manda la ayuda de ángulo
 
     // Dirección: en agarre obedece al jugador; en drift contravolantea sola hacia donde viaja el auto
     const fast = clamp(speed / 7, 0, 1);
-    const range = S.steer * (1 - 0.62 * clamp((speed - 8) / 30, 0, 1));
-    const want = clamp(this.steerIn * range * (1 - D) + (beta * 0.95 + this.steerIn * 0.22) * D, -0.95, 0.95);
+    const slip = clamp((Math.abs(beta) - 0.1) / 0.25, 0, 1), auto = this.drift * H.counter;
+    const range = S.steer * (1 - 0.62 * clamp((speed - 8) / 30, 0, 1) * (1 - slip)) * (1 + 0.25 * slip); // de costado se abre todo el recorrido
+    const want = clamp(this.steerIn * range * (1 - auto) + (beta * 0.95 + this.steerIn * 0.22) * auto, -0.95, 0.95);
     this.steer += clamp(want - this.steer, -7 * dt, 7 * dt);
 
     // Reparto de carga
@@ -65,7 +69,9 @@ export class Car {
     if (this.reverse) drive = -this.brake * 5 * clamp(1 + vf / 10, 0, 1);
     else drive = this.throttle * S.power * clamp(1.12 - ratio ** 1.6 * 1.12, 0, 1) * (this.shift > 0 ? 0.35 : 1) * (1 - 0.8 * this.hand);
 
-    const rearGrip = 1 - 0.62 * this.hand;
+    // Sin ayuda, el gas suelta la cola por su cuenta: soltarlo la vuelve a agarrar
+    const loose = (1 - D) * this.throttle * clamp((speed - 6) / 6, 0, 1) * (0.3 + 0.4 * clamp((Math.abs(beta) - 0.06) / 0.25, 0, 1) + 0.3 * Math.abs(this.steerIn) * (1 - slip));
+    const rearGrip = (1 - 0.62 * this.hand) * (1 - loose);
 
     const aF = Math.atan2(vs + A * this.r, Math.max(Math.abs(vf), 1.5)) - this.steer * (vf < -0.5 ? -1 : 1);
     const aR = Math.atan2(vs - B * this.r, Math.max(Math.abs(vf), 1.5));
@@ -89,7 +95,7 @@ export class Car {
       af += (Fx - af) * D; as += (lat - as) * D;
       M += ((goal - this.r) * 9 - M) * D;
       // Con gas se recupera parte de la velocidad que se come el derrape
-      const keep = D * this.throttle * 0.52 * Math.abs(lat * Math.sin(beta)) * (1 - this.offroad * 0.6) * clamp(1.3 - speed / (S.top * 0.6), 0, 1);
+      const keep = D * H.speed * this.throttle * 0.52 * Math.abs(lat * Math.sin(beta)) * (1 - this.offroad * 0.6) * clamp(1.3 - speed / (S.top * 0.6), 0, 1);
       af += keep * Math.cos(beta); as += keep * Math.sin(beta);
     }
     // Freno: se opone al avance real del auto, así también detiene de costado o rodando hacia atrás

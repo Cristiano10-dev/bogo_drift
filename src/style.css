@@ -106,3 +106,15 @@ fieldset:disabled label{cursor:default}fieldset:disabled label:not(:has(:checked
 .code{display:grid;grid-template-columns:1fr auto;gap:8px}#pCode{text-transform:uppercase}.code button{background:var(--blue);color:var(--bone);padding:0 24px;font-weight:800}#onlineForm button:disabled{opacity:.5}
 #onlineMsg{margin-top:12px;font-weight:700;min-height:1.4em}.fine{font-size:14px;margin-top:6px}#onlineClose{background:#00000014}
 @media (max-width:860px){#board{font-size:13px}}@media (max-height:520px){body.touch #board{position:fixed;left:140px;top:86px}#people{margin:0;font-size:14px}#room p{flex-wrap:nowrap}#room p b{font-size:20px}#room button{min-height:36px;font-size:13px;padding:0 8px}#online{min-height:40px}}
+
+/* Ayuda, ambiente y carrera */
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.opts button{background:var(--ink);padding:0 14px;font-weight:600;font-size:15px}.opts button:hover{background:#000}.opts b{font-weight:850}
+#modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.trio label{position:relative;padding:13px 10px;background:#0000000f;font-weight:800;text-align:center;cursor:pointer}.trio input{position:absolute;opacity:0}.trio label:has(:checked){background:var(--blue);color:var(--bone)}
+.note{margin-top:12px;min-height:4.2em}
+#sliders{display:grid;gap:12px;margin-bottom:26px}#sliders label{display:grid;grid-template-columns:1fr auto;font-weight:700}#sliders small{grid-column:1/3;font-weight:500;font-size:14px}#sliders input{grid-column:1/3;width:100%;height:32px;accent-color:var(--hot)}#sliders label:has(:disabled){opacity:.5}
+.clock{display:grid;justify-items:end}.clock small{font-size:17px;font-weight:700;margin-top:6px}
+#board li.me{text-decoration:underline;text-underline-offset:3px}
+@media (max-width:860px){.opts{margin-top:12px}.opts button{font-size:14px;padding:0 10px}fieldset label{padding:9px 10px}#modes label{font-size:15px}}
+@media (max-height:520px){.opts{margin-top:8px}.opts button{min-height:36px;font-size:13px}.pick button{width:40px;height:40px;min-height:40px}#modes label{font-size:14px;padding:6px 8px}}

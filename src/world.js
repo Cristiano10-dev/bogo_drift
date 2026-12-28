@@ -16,6 +16,12 @@ async function parse(buf) {
   return (await loader.parseAsync(buf, '')).scene;
 }
 
+export const AMBIENCE = {
+  day: { low: 1, power: 1, ambient: 1, env: .95, disc: 1, smoke: 1 },
+  sunset: { sky: ['#4a5a94', '#ffb98a'], sun: '#ffab66', fill: '#f2b8a0', low: .3, power: 1.05, ambient: .72, env: .8, disc: 1.2, smoke: .85 },
+  night: { sky: ['#070c1c', '#26345c'], sun: '#a8c0ff', fill: '#8ea6e6', low: .9, power: .3, ambient: .52, env: .45, disc: .35, smoke: .42 },
+};
+
 export class World {
   constructor(canvas, lite) {
     this.lite = lite;
@@ -34,6 +40,7 @@ export class World {
       vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: 'uniform vec3 a,b,s,sc;varying vec3 d;void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(b,a,pow(h,.45));float k=max(dot(n,s),0.);c+=sc*(pow(k,700.)*2.+pow(k,14.)*.16);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}',
     }));
+    this.head = new THREE.SpotLight('#ffeccb', 2600, 110, .55, .75, 1.4); this.head.position.set(0, .8, 1.6); this.head.target.position.set(0, -.6, 16); this.head.visible = false;
     this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
     this.tracks = new Map(); this.protos = new Map(); this.cars = new Map(); this.scale = 1; this.slow = 0; this.fast = 0;
     this.resize(); addEventListener('resize', () => this.resize());
@@ -71,19 +78,23 @@ export class World {
     const t = this.tracks.get(T.id);
     if (this.track) this.scene.remove(this.track.group);
     this.track = t; this.scene.add(t.group);
-    const [zen, hor, gnd] = T.sky;
-    this.sky.material.uniforms.a.value.set(zen); this.sky.material.uniforms.b.value.set(hor); this.sunDir = new THREE.Vector3(...T.sun).normalize();
-    this.sky.material.uniforms.s.value.copy(this.sunDir); this.sky.material.uniforms.sc.value.set(T.sunColor);
-    this.scene.fog = new THREE.Fog(hor, ...T.fog); this.sun.color.set(T.sunColor); this.sun.intensity = T.sunPower;
-    this.hemi.color.set(hor); this.hemi.groundColor.set(gnd); this.hemi.intensity = T.ambient;
-    this.#environment(gnd);
-    return t.map;
+    this.light(T, this.ambience); return t.map;
   }
-  #environment(gnd) { // reflejos de la carrocería a partir del cielo de cada pista
+  // Ambiente: misma pista de día, al atardecer o de noche con faros
+  light(T, id = 'day') {
+    this.ambience = id; const A = AMBIENCE[id], gnd = T.sky[2], [zen, hor] = A.sky ?? T.sky, sun = [T.sun[0], T.sun[1] * A.low, T.sun[2]];
+    CarView.night = id === 'night'; this.smoke = A.smoke; this.head.visible = CarView.night;
+    this.sky.material.uniforms.a.value.set(zen); this.sky.material.uniforms.b.value.set(hor); this.sunDir = new THREE.Vector3(...sun).normalize();
+    this.sky.material.uniforms.s.value.copy(this.sunDir); this.sky.material.uniforms.sc.value.set(A.sun ?? T.sunColor).multiplyScalar(A.disc);
+    this.scene.fog = new THREE.Fog(hor, ...T.fog); this.sun.color.set(A.sun ?? T.sunColor); this.sun.intensity = T.sunPower * A.power;
+    this.hemi.color.set(A.fill ?? hor); this.hemi.groundColor.set(gnd); this.hemi.intensity = T.ambient * A.ambient;
+    this.#environment(gnd, A.env);
+  }
+  #environment(gnd, level) { // reflejos de la carrocería a partir del cielo de cada pista
     const s = new THREE.Scene(), sky = this.sky.clone(); sky.scale.setScalar(0.02); s.add(sky);
     const f = new THREE.Mesh(new THREE.CircleGeometry(45, 24), new THREE.MeshBasicMaterial({ color: gnd })); f.rotation.x = -Math.PI / 2; f.position.y = -2; f.material.color.multiplyScalar(0.55); s.add(f);
     const pm = new THREE.PMREMGenerator(this.renderer), rt = pm.fromScene(s, 0.01, 0.1, 100);
-    this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = 0.95; pm.dispose();
+    this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = level; pm.dispose();
   }
   // Instancia independiente de un auto; geometría y materiales se comparten entre copias
   async newCar(id, onBytes) {
@@ -96,7 +107,7 @@ export class World {
     let v; try { v = await this.cars.get(id); } catch (e) { this.cars.delete(id); throw e; }
     if (this.want !== id) return this.car;
     if (this.car) this.scene.remove(this.car.group);
-    this.car = v; this.scene.add(v.group); return v;
+    this.car = v; v.group.add(this.head, this.head.target); this.scene.add(v.group); return v;
   }
   render(at) {
     this.sun.target.position.copy(at); this.sun.position.copy(at).addScaledVector(this.sunDir, 80);
@@ -107,6 +118,7 @@ export class World {
 
 // Jerarquía: grupo (posición, rumbo, pendiente) → chasis (balanceo) / rueda (dirección → giro)
 class CarView {
+  static night = false;
   constructor(g) {
     this.group = new THREE.Group(); this.group.rotation.order = 'YXZ'; this.body = new THREE.Group(); this.group.add(this.body); this.wheels = [];
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = !m.material.transparent; m.material.envMapIntensity = 1; if (m.material.transparent) m.material.depthWrite = false; } });
@@ -123,6 +135,11 @@ class CarView {
       const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: '#ff1206', depthWrite: false, transparent: true, opacity: 0 }));
       l.position.set(s * .58, .72, h.point.z - .09); l.scale.set(1, .62, 1); this.body.add(l); this.lights.push(l);
     }
+    this.lamps = [];
+    for (const s of [-1, 1]) {
+      ray.set(new THREE.Vector3(s * .6, .62, 4), new THREE.Vector3(0, 0, -1)); const h = ray.intersectObjects(this.body.children.filter((x) => !x.isSprite), true)[0]; if (!h || h.point.z < 1) continue;
+      const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: '#fff3d6', blending: THREE.AdditiveBlending, depthWrite: false })); l.position.set(s * .6, .62, h.point.z + .08); l.scale.set(.9, .7, 1); this.body.add(l); this.lamps.push(l);
+    }
     this.fx = { acc: 0, last: [null, null, null, null] };
     this.roll = 0; this.pitch = 0; this.vr = 0; this.vp = 0;
   }
@@ -136,7 +153,7 @@ class CarView {
     [this.roll, this.vr] = spring(this.roll, this.vr, THREE.MathUtils.clamp(car.ay * 0.0055, -0.075, 0.075));
     [this.pitch, this.vp] = spring(this.pitch, this.vp, THREE.MathUtils.clamp(-car.ax * 0.0055, -0.05, 0.07));
     this.body.rotation.set(this.pitch, 0, this.roll); this.body.position.y = car.offroad ? Math.sin(p.x * 3.1 + p.z * 2.3) * 0.012 * Math.min(1, car.speed / 10) : 0;
-    const b = car.reverse ? 0 : Math.max(car.brake, car.hand * .7); for (const l of this.lights) l.material.opacity = b * .95;
+    const b = car.reverse ? 0 : Math.max(car.brake, car.hand * .7); for (const l of this.lights) l.material.opacity = Math.max(b * .95, CarView.night ? .4 : 0); for (const l of this.lamps) l.visible = CarView.night;
     for (const w of this.wheels) { if (w.front) w.steer.rotation.y = car.steer; w.spin.rotation.x = car.wheelAng * (w.front ? 1 : 1.0); }
   }
 }

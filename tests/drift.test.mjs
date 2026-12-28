@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import { Car, STEP } from '../src/physics.js';
+import { Car, STEP, ASSIST } from '../src/physics.js';
+import { Bot, Progress } from '../src/race.js';
 import { DriftScore } from '../src/score.js';
 import { TrackMap, ROAD } from '../src/map.js';
 import { CARS, TRACKS } from '../src/data.js';
@@ -54,4 +55,17 @@ test('red: valida paquetes e interpola a los rivales', () => {
   const r = new Remote({ id: 'a', name: 'a', car: 'ae86' }); let prev = null;
   for (let k = 0; k < 40; k++) { r.push(unpack(pack(k + 1, k * 50, { ...car, x: k }, k, k)), 9000 + k * 50 + (k * 37 % 20)); if (k > 5) { const s = r.sample(9000 + k * 50 + 21); if (prev !== null) assert.ok(Math.abs(s.x - prev - 1) < .35, `salto ${s.x - prev}`); prev = s.x; } }
   r.push(unpack(pack(3, 100, car, 0, 0)), 11000); assert.equal(r.total, 39); // paquete atrasado: se ignora
+});
+
+for (const spec of CARS) test(`${spec.id}: en manual se sostiene contravolanteando y trompea si no corriges`, () => {
+  const c = new Car(spec, flat, ASSIST.manual), q = []; let s = 0; run(c, 2.6, { throttle: 1 });
+  for (let k = 0; k < 7 * 120; k++) { const b = -c.beta * DEG; q.push([b, c.r]); const [bd, r] = q[Math.max(0, q.length - 15)]; c.step(k < 54 ? { steer: 1, throttle: .5, brake: 0, hand: 1 } : { steer: Math.max(-1, Math.min(1, (30 - bd) / 22 - r * .55 + .1)), throttle: bd < 38 ? .85 : .35, brake: 0, hand: 0 }); if (k > 120 && b > 15 && b < 75) s += STEP; }
+  assert.ok(s > 5, `sostuvo ${s}`); c.reset(0, 0, 0); run(c, 2.6, { throttle: 1 }); run(c, .42, { steer: 1, throttle: 1, hand: 1 }); let mx = 0; for (let k = 0; k < 200; k++) { run(c, STEP, { steer: 1, throttle: 1 }); mx = Math.max(mx, Math.abs(c.beta) * DEG); } assert.ok(mx > 60, `máx ${mx}`);
+});
+test('carrera: los rivales completan vueltas y los atajos no cuentan', () => {
+  for (const T of TRACKS) {
+    const b = zlib.gunzipSync(fs.readFileSync(new URL(`../public/tracks/${T.id}.map.bin`, import.meta.url))), map = new TrackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), T.line), n = map.nearest(...map.line[0]), bot = new Bot(CARS[2], map, 1, 1, 'x'); bot.place(n, 0);
+    let t = 0; while (!bot.finish && t < 110) { bot.step(true, t, 0); t += STEP; } assert.ok(bot.finish > 30, `${T.id} ${t}`);
+    const p = new Progress(map, 3); p.reset(...map.line[0]); p.update(...map.line[300]); assert.ok(p.dist < 40);
+  }
 });

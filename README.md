@@ -30,11 +30,17 @@ También funciona con mando y en pantalla táctil.
 
 Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
 
+## Modos y ayudas
+
+- **Libre**, **90 segundos** y **Carrera** a 3 vueltas contra 3 rivales (o contra tus amigos en línea). `src/race.js`.
+- **Ayuda de drift**: asistida, ajustable (contravolante, control del ángulo y conservar velocidad, de 0 a 100 %) o manual.
+- **Ambiente**: día, atardecer o noche con faros.
+
 ## Multijugador
 
 **Jugar en línea → Crear sala** da un código de 5 letras y un enlace para invitar (máximo 4 jugadores). Quien crea la sala elige pista y modo e inicia la partida; si se va, la sala se cierra. Los autos rivales no chocan entre sí.
 
-Usa WebRTC entre los navegadores (`src/net.js`) y el servidor público gratuito de PeerJS sólo para presentarlos. Algunas redes muy cerradas bloquean la conexión directa. Para usar un servidor propio: `npx peerjs --port 9000` y compilar con `VITE_PEER=host:puerto`.
+Primero intenta conexión directa entre navegadores (WebRTC, `src/net.js`; PeerJS sólo los presenta). Si en unos segundos no abre, pasa los datos por un relevo MQTT público de prueba (`src/relay.js`), con algo más de retraso. Son servicios gratuitos sin garantía; para usar los tuyos, compila con `VITE_PEER=host:puerto` y `VITE_RELAY=wss://servidor/mqtt`.
 
 ## Modelos
 

@@ -28,6 +28,7 @@
       <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><button id="next" aria-label="Auto siguiente">›</button><span id="carKind"></span></div>
       <h2 id="carName"></h2>
       <dl id="stats"></dl>
+      <div class="opts"><button class="setup" id="setupBtn">Ayuda de drift: <b id="assistName"></b></button><button class="setup">Ambiente: <b id="ambName"></b></button></div>
     </div>
     <div class="race">
       <fieldset id="tracks"><legend>Pista</legend></fieldset>
@@ -42,7 +43,7 @@
 <div id="hud" aria-hidden="true">
   <div class="total"><span>Total</span><b id="total">0</b><small id="bestLine"></small><ol id="board"></ol></div>
   <div id="tags"></div><b id="count"></b>
-  <div class="clock" id="clock"></div>
+  <div class="clock"><span id="clock"></span><small id="lap"></small></div>
   <div class="live" id="live">
     <b id="pts">0</b>
     <svg id="gauge" viewBox="0 0 220 34"><path d="M6 6 Q110 46 214 6" class="g0"/><path d="M6 6 Q110 46 214 6" class="g1" id="arc" pathLength="100"/></svg>
@@ -60,8 +61,13 @@
 </div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
-<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
+<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
 <dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
+<dialog id="setup"><h2>Ayuda de drift</h2>
+  <div id="assist" class="trio"></div><p id="assistNote" class="note"></p>
+  <div id="sliders"></div>
+  <h2>Ambiente</h2><div id="amb" class="trio"></div>
+  <div class="row"><button class="main" id="setupClose">Listo</button></div></dialog>
 <dialog id="onlineBox"><h2>Jugar en línea</h2>
   <form id="onlineForm" novalidate>
     <label for="pName">Tu nombre</label><input id="pName" maxlength="14" autocomplete="nickname" placeholder="Piloto">
