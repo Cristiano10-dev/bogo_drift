@@ -65,15 +65,15 @@ export class World {
         const o = m.material;
         if (!mats.has(o)) {
           const soft = o.transparent;
-          mats.set(o, new THREE.MeshLambertMaterial({ name: o.name, map: o.map, color: o.color, vertexColors: o.vertexColors, side: o.side, transparent: soft, alphaTest: o.alphaTest || (soft ? 0.02 : 0), depthWrite: !soft, polygonOffset: soft, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+          mats.set(o, o.name === 'glow' ? new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true, toneMapped: false }) : o.name === 'water' ? new THREE.MeshStandardMaterial({ name: 'water', vertexColors: true, roughness: .16, metalness: .25 }) : new THREE.MeshLambertMaterial({ name: o.name, map: o.map, color: o.color, vertexColors: o.vertexColors, side: o.side, transparent: soft, alphaTest: o.alphaTest || (soft ? 0.02 : 0), depthWrite: !soft, polygonOffset: soft, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
           if (o.map) o.map.anisotropy = aniso;
           // La luz horneada en los vértices viene en sRGB: sin corregir, la pista queda casi negra
-          if (o.vertexColors) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
+          if (T.baked) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
         }
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-        m.castShadow = T.id === 'uluru' && !/road_asphalt|MountainsPalette$|MiscTrack\.?002/.test(o.name);
+        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
-      this.tracks.set(T.id, { group: g, map });
+      this.tracks.set(T.id, { group: g, map, glow: [...mats.values()].filter((m) => m.name === 'glow') });
     }
     const t = this.tracks.get(T.id);
     if (this.track) this.scene.remove(this.track.group);
@@ -86,6 +86,7 @@ export class World {
     CarView.night = id === 'night'; this.smoke = A.smoke; this.head.visible = CarView.night;
     this.sky.material.uniforms.a.value.set(zen); this.sky.material.uniforms.b.value.set(hor); this.sunDir = new THREE.Vector3(...sun).normalize();
     this.sky.material.uniforms.s.value.copy(this.sunDir); this.sky.material.uniforms.sc.value.set(A.sun ?? T.sunColor).multiplyScalar(A.disc);
+    for (const m of this.track?.glow ?? []) m.color.setScalar({ day: .8, sunset: 1, night: 1.25 }[id]);
     this.scene.fog = new THREE.Fog(hor, ...T.fog); this.sun.color.set(A.sun ?? T.sunColor); this.sun.intensity = T.sunPower * A.power;
     this.hemi.color.set(A.fill ?? hor); this.hemi.groundColor.set(gnd); this.hemi.intensity = T.ambient * A.ambient;
     this.#environment(gnd, A.env);

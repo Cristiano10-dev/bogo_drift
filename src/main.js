@@ -23,7 +23,7 @@ const tint = new THREE.Color(), dust = new THREE.Color();
 const show = (s) => { screen = s; document.body.dataset.screen = s; };
 
 // ---------- Carga ----------
-const SIZE = { cougar: 7.7e6, uluru: 3.5e6, ae86: 2.9e6, jzx100: .62e6, monalisa: 1.74e6, s15: 3.2e6, supra: 3.2e6, supra_tuned: 1.8e6, supra_ff: .57e6 };
+const SIZE = { cougar: 7.7e6, uluru: 3.5e6, sakura: 5.8e6, puerto: 3.8e6, ae86: 2.9e6, jzx100: .62e6, monalisa: 1.74e6, s15: 3.2e6, supra: 3.2e6, supra_tuned: 1.8e6, supra_ff: .57e6 };
 async function loadTrack() {
   show('load'); $('loadText').textContent = `Cargando ${track.name}`;
   let got = 0; const all = SIZE[track.id] + SIZE[CARS[carIdx].id], on = (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; };
@@ -116,7 +116,7 @@ $('restart').onclick = again; $('exit').onclick = $('exit2').onclick = garage; $
 $('mute').onclick = () => { sound.mute(!sound.muted); $('mute').textContent = sound.muted ? 'Activar sonido' : 'Silenciar'; };
 $('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
 $('credits').onclick = () => $('creditsBox').showModal(); $('creditsClose').onclick = () => $('creditsBox').close();
-$('creditList').innerHTML = [...CARS, ...TRACKS].map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a><br>${c.author}, ${c.license}</li>`).join('');
+$('creditList').innerHTML = [...CARS, ...TRACKS].filter((c) => !c.own).map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a><br>${c.author}, ${c.license}</li>`).join('');
 addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); sound.update(car, false); } });
 const input = new Input((code, e) => {
   if (screen === 'menu') { if (code === 'ArrowLeft' && document.activeElement?.type !== 'radio') pickCar(carIdx - 1); if (code === 'ArrowRight' && document.activeElement?.type !== 'radio') pickCar(carIdx + 1); if (code === 'Enter' && document.activeElement === document.body) $('go').click(); return; }

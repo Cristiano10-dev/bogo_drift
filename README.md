@@ -1,6 +1,6 @@
 # Bogo Drift
 
-Juego web de drift en 3D (Three.js + Vite) con 7 autos y 2 pistas.
+Juego web de drift en 3D (Three.js + Vite) con 7 autos y 4 pistas.
 
 ```bash
 npm install
@@ -46,7 +46,9 @@ Primero intenta conexión directa entre navegadores (WebRTC, `src/net.js`; PeerJ
 
 `public/` tiene versiones optimizadas; los GLB originales no están en el repo. Se regeneran con `tools/build-cars.sh <carpeta>` y `tools/prep-track.mjs`.
 
-Son de sus autores en Sketchfab (lista completa con licencias en `src/data.js` y en Créditos dentro del juego). **Mona Lisa S15, Supra Itasha y Cougar Circuit son de uso no comercial (CC BY-NC / BY-NC-SA).**
+Monte Sakura y Puerto Industrial son originales y se generan con `node tools/make-tracks.mjs`.
+
+El resto son de sus autores en Sketchfab (lista completa con licencias en `src/data.js` y en Créditos dentro del juego). **Mona Lisa S15, Supra Itasha y Cougar Circuit son de uso no comercial (CC BY-NC / BY-NC-SA).**
 
 ## Publicar en GitHub Pages
 
