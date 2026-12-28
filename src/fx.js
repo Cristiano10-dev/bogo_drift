@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
-const N = 520, Q = 3600;
+const N = 900, Q = 6000;
 export class Fx {
   constructor(scene) {
     // Humo: partículas de cara a la cámara
-    this.p = Array.from({ length: N }, () => ({ life: 0 })); this.i = 0; this.acc = 0;
+    this.p = Array.from({ length: N }, () => ({ life: 0 })); this.i = 0;
     const g = this.sg = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('d', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
     this.smoke = new THREE.Points(g, new THREE.ShaderMaterial({
@@ -19,34 +19,36 @@ export class Fx {
     this.mp = new THREE.BufferAttribute(new Float32Array(Q * 12), 3).setUsage(THREE.DynamicDrawUsage); this.mc = new THREE.BufferAttribute(new Float32Array(Q * 16), 4).setUsage(THREE.DynamicDrawUsage);
     m.setAttribute('position', this.mp); m.setAttribute('color', this.mc); m.setIndex(new THREE.BufferAttribute(idx, 1));
     this.marks = new THREE.Mesh(m, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    this.marks.frustumCulled = false; this.marks.renderOrder = 2; scene.add(this.marks); this.q = 0; this.last = [null, null, null, null];
+    this.marks.frustumCulled = false; this.marks.renderOrder = 2; scene.add(this.marks); this.q = 0;
   }
-  clear() { this.p.forEach((p) => { p.life = 0; }); this.mc.array.fill(0); this.mc.needsUpdate = true; this.last.fill(null); }
+  clear() { this.p.forEach((p) => { p.life = 0; }); this.mc.array.fill(0); this.mc.needsUpdate = true; }
   puff(x, y, z, vx, vz, power, color) {
     const p = this.p[this.i = (this.i + 1) % N];
     Object.assign(p, { x, y, z, vx: vx + (Math.random() - .5) * 1.4, vy: 0.5 + Math.random() * 0.9, vz: vz + (Math.random() - .5) * 1.4, life: 1, max: 0.9 + Math.random() * 1.1 * power + 0.3, size: 0.4 + Math.random() * .3, grow: 2.2 + 2.6 * power, a: 0.07 + 0.23 * power, rot: Math.random() * 6.3, w: (Math.random() - .5) * 1.6, c: color });
   }
-  update(dt, car, view, map, tint, dust, height) {
-    const sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), rear = Math.max(car.slide, car.spin * 0.8, car.hand * (car.speed > 4 ? 0.7 : 0)), rate = rear > 0.12 ? 26 + 75 * rear : car.offroad && car.speed > 6 ? 24 : 0;
-    this.acc += rate * dt; const col = car.offroad >= 0.5 ? dust : tint;
+  // Humo y marcas de un auto (propio o rival); el estado de emisión vive en view.fx
+  emit(dt, car, view, map, tint, dust) {
+    const F = view.fx, lock = car.reverse ? 0 : car.brake * Math.min(1, Math.max(0, car.speed - 5) / 12) * .3, sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), rear = Math.max(car.slide, car.spin * 0.8, car.hand * (car.speed > 4 ? 0.7 : 0), lock), rate = rear > 0.12 ? 26 + 75 * rear : car.offroad && car.speed > 6 ? 24 : 0;
+    F.acc += rate * dt; const col = car.offroad >= 0.5 ? dust : tint;
     const at = (w) => { const [s, , f] = w.c, x = car.x + sy * f + cy * s, z = car.z + cy * f - sy * s; return [x, map.height(x, z), z]; };
     const rw = view.wheels.filter((w) => !w.front);
-    while (this.acc > 1) { this.acc--; const [x, y, z] = at(rw[Math.random() < .5 ? 0 : 1]); this.puff(x, y + .15, z, car.vx * .16 - sy * car.spin * 2, car.vz * .16 - cy * car.spin * 2, Math.min(1, rear), col); }
+    while (F.acc > 1) { F.acc--; const [x, y, z] = at(rw[Math.random() < .5 ? 0 : 1]); this.puff(x, y + .15, z, car.vx * .16 - sy * car.spin * 2, car.vz * .16 - cy * car.spin * 2, Math.min(1, rear), col); }
     // marcas
     view.wheels.forEach((w, i) => {
-      const s = w.front ? Math.max(0, Math.abs(car.slipF) - .13) * 1.6 * Math.min(1, car.speed / 8) : Math.max(rear, 0), a = car.offroad ? 0 : Math.min(.62, s * .8), L = this.last[i];
-      if (a < .07) { this.last[i] = null; return; }
+      const s = w.front ? Math.max(lock, Math.max(0, Math.abs(car.slipF) - .13) * 1.6 * Math.min(1, car.speed / 8)) : Math.max(rear, 0), a = car.offroad ? 0 : Math.min(.62, s * .8), L = F.last[i];
+      if (a < .07) { F.last[i] = null; return; }
       const [x, , z] = at(w), hw = Math.min(.13, w.w * .4);
-      if (!L) { this.last[i] = { x, z, a: 0, e: null }; return; }
+      if (!L) { F.last[i] = { x, z, a: 0, e: null }; return; }
       const dx = x - L.x, dz = z - L.z, l = Math.hypot(dx, dz); if (l < .28) return;
-      if (l > 4) { this.last[i] = null; return; }
+      if (l > 4) { F.last[i] = null; return; }
       const nx = -dz / l * hw, nz = dx / l * hw, H = (X, Z) => [X, map.height(X, Z) + .022, Z], e = [...H(x + nx, z + nz), ...H(x - nx, z - nz)], b = L.e ?? [...H(L.x + nx, L.z + nz), ...H(L.x - nx, L.z - nz)];
       const k = this.q = (this.q + 1) % Q; this.mp.array.set(b, k * 12); this.mp.array.set(e, k * 12 + 6);
       for (let v = 0; v < 4; v++) this.mc.array.set([.025, .025, .03, v < 2 ? L.a : a], k * 16 + v * 4);
       this.mp.addUpdateRange(k * 12, 12); this.mc.addUpdateRange(k * 16, 16); this.mp.needsUpdate = this.mc.needsUpdate = true;
-      this.last[i] = { x, z, a, e };
+      F.last[i] = { x, z, a, e };
     });
-    // partículas
+  }
+  update(dt, height) {
     this.smoke.material.uniforms.px.value = height;
     const P = this.sg.attributes.position.array, D = this.sg.attributes.d.array, C = this.sg.attributes.tint.array, drag = Math.exp(-1.7 * dt);
     this.p.forEach((p, i) => {

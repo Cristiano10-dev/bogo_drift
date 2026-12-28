@@ -23,7 +23,7 @@ export class Sound {
     const f = 42 + car.rpm * 205, lim = car.rpm > .97 ? (Math.sin(t * 90) > 0 ? 1 : .55) : 1;
     for (const [o, m] of this.osc) set(o.frequency, f * m, .025);
     set(this.eg.gain, (.1 + .17 * car.throttle) * lim); set(this.ef.frequency, 260 + car.rpm * 1500 + car.throttle * 1500); set(this.ig.gain, car.throttle * .1 * car.rpm);
-    const sl = car.offroad >= 1 ? 0 : Math.max(car.slide, car.hand * Math.min(1, car.speed / 9) * .8); set(this.sg.gain, sl * .85, .05); set(this.s1.frequency, 780 + car.speed * 9 + sl * 120); set(this.s2.frequency, 1250 + car.speed * 12);
+    const sl = car.offroad >= 1 ? 0 : Math.max(car.slide, car.hand * Math.min(1, car.speed / 9) * .8, car.reverse ? 0 : car.brake * Math.min(1, Math.max(0, car.speed - 6) / 14) * .3); set(this.sg.gain, sl * .85, .05); set(this.s1.frequency, 780 + car.speed * 9 + sl * 120); set(this.s2.frequency, 1250 + car.speed * 12);
     set(this.wg.gain, Math.min(.22, car.speed * .0035) + car.offroad * Math.min(.3, car.speed * .02)); set(this.wf.frequency, 260 + car.speed * 14);
     if (car.gear > this.gear) this.burst(2600, .16, .22, 'highpass'); this.gear = car.gear;
   }

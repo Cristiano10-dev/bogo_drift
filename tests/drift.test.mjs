@@ -6,6 +6,7 @@ import { Car, STEP } from '../src/physics.js';
 import { DriftScore } from '../src/score.js';
 import { TrackMap, ROAD } from '../src/map.js';
 import { CARS, TRACKS } from '../src/data.js';
+import { pack, unpack, Remote, cleanName } from '../src/net.js';
 
 const flat = { height: () => 0, dist: () => 99, surface: () => ROAD }, DEG = 180 / Math.PI;
 const run = (c, s, i) => { for (let k = 0; k < s / STEP; k++) c.step({ steer: 0, throttle: 0, brake: 0, hand: 0, ...i }); };
@@ -39,4 +40,18 @@ for (const T of TRACKS) test(`${T.id}: mapa válido y los muros no se atraviesan
     const c = new Car(CARS[5], map), n = map.nearest(...map.line[a * 40]); c.reset(n.x, n.z, a * .52); c.vx = Math.sin(c.yaw) * 45; c.vz = Math.cos(c.yaw) * 45;
     for (let k = 0; k < 1200; k++) { c.step({ steer: Math.sin(k / 90 + a), throttle: 1, brake: 0, hand: 0 }); assert.ok(Number.isFinite(c.x + c.z + c.yaw)); assert.ok(map.dist(c.x, c.z) > .1, `dentro del muro ${a} ${k}`); }
   }
+});
+
+test('freno: detiene rápido, no salta a reversa y también frena rodando hacia atrás', () => {
+  const c = new Car(CARS[0], flat); run(c, 3.5, { throttle: 1 }); let d = 0, t = 0; const v = c.speed;
+  while (c.speed > .3 && t < 6) { c.step({ steer: 0, throttle: 0, brake: 1, hand: 0 }); d += c.speed * STEP; t += STEP; }
+  assert.ok(d < v * v / 20 + 6, `distancia ${d}`); run(c, .15, { brake: 1 }); assert.equal(c.reverse, false); run(c, .8, { brake: 1 }); assert.equal(c.reverse, true); assert.ok(c.vf < -1);
+  c.reset(0, 0, 0); c.vz = -10; run(c, 1, { brake: 1 }); assert.ok(c.speed < 1, `hacia atrás ${c.speed}`);
+});
+test('red: valida paquetes e interpola a los rivales', () => {
+  const car = { x: 0, z: 0, yaw: 0, vx: 20, vz: 0, steer: 0, slide: 0, spin: 0, hand: 0, brake: 0, offroad: 0 };
+  assert.equal(unpack(null), null); assert.equal(unpack([1, 2]), null); assert.equal(unpack(pack(1, 0, car, 0, 0).fill('x', 2, 3)), null); assert.equal(cleanName('<b>Ana</b>'), 'bAnab');
+  const r = new Remote({ id: 'a', name: 'a', car: 'ae86' }); let prev = null;
+  for (let k = 0; k < 40; k++) { r.push(unpack(pack(k + 1, k * 50, { ...car, x: k }, k, k)), 9000 + k * 50 + (k * 37 % 20)); if (k > 5) { const s = r.sample(9000 + k * 50 + 21); if (prev !== null) assert.ok(Math.abs(s.x - prev - 1) < .35, `salto ${s.x - prev}`); prev = s.x; } }
+  r.push(unpack(pack(3, 100, car, 0, 0)), 11000); assert.equal(r.total, 39); // paquete atrasado: se ignora
 });

@@ -35,7 +35,7 @@ export class World {
       fragmentShader: 'uniform vec3 a,b,s,sc;varying vec3 d;void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(b,a,pow(h,.45));float k=max(dot(n,s),0.);c+=sc*(pow(k,700.)*2.+pow(k,14.)*.16);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}',
     }));
     this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
-    this.tracks = new Map(); this.cars = new Map(); this.scale = 1; this.slow = 0; this.fast = 0;
+    this.tracks = new Map(); this.protos = new Map(); this.cars = new Map(); this.scale = 1; this.slow = 0; this.fast = 0;
     this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() {
@@ -85,8 +85,13 @@ export class World {
     const pm = new THREE.PMREMGenerator(this.renderer), rt = pm.fromScene(s, 0.01, 0.1, 100);
     this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = 0.95; pm.dispose();
   }
+  // Instancia independiente de un auto; geometría y materiales se comparten entre copias
+  async newCar(id, onBytes) {
+    if (!this.protos.has(id)) this.protos.set(id, fetchBytes(`${BASE}models/${id}.glb`, onBytes).then(parse));
+    try { return new CarView((await this.protos.get(id)).clone(true)); } catch (e) { this.protos.delete(id); throw e; }
+  }
   async setCar(id, onBytes) {
-    if (!this.cars.has(id)) this.cars.set(id, fetchBytes(`${BASE}models/${id}.glb`, onBytes).then(parse).then((g) => new CarView(g)));
+    if (!this.cars.has(id)) this.cars.set(id, this.newCar(id, onBytes));
     this.want = id;
     let v; try { v = await this.cars.get(id); } catch (e) { this.cars.delete(id); throw e; }
     if (this.want !== id) return this.car;
@@ -111,6 +116,14 @@ class CarView {
       steer.position.set(...c); n.position.sub(steer.position); spin.add(n); steer.add(spin); this.group.add(steer);
       this.wheels.push({ steer, spin, r, w, c, front: n.name[6] === 'F' });
     }
+    // Luces de freno: se busca la superficie trasera real del modelo a la altura de los faros
+    this.lights = []; this.group.updateMatrixWorld(true); const ray = new THREE.Raycaster();
+    for (const s of [-1, 1]) {
+      ray.set(new THREE.Vector3(s * .58, .72, -4), new THREE.Vector3(0, 0, 1)); const h = ray.intersectObjects(this.body.children.filter((x) => !x.isSprite), true)[0]; if (!h || h.point.z > -1) continue;
+      const l = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: '#ff1206', depthWrite: false, transparent: true, opacity: 0 }));
+      l.position.set(s * .58, .72, h.point.z - .09); l.scale.set(1, .62, 1); this.body.add(l); this.lights.push(l);
+    }
+    this.fx = { acc: 0, last: [null, null, null, null] };
     this.roll = 0; this.pitch = 0; this.vr = 0; this.vp = 0;
   }
   update(p, car, map, dt) {
@@ -121,8 +134,16 @@ class CarView {
     // Suspensión: resorte amortiguado contra las aceleraciones
     const spring = (x, v, t) => { v += ((t - x) * 90 - v * 11) * dt; return [x + v * dt, v]; };
     [this.roll, this.vr] = spring(this.roll, this.vr, THREE.MathUtils.clamp(car.ay * 0.0055, -0.075, 0.075));
-    [this.pitch, this.vp] = spring(this.pitch, this.vp, THREE.MathUtils.clamp(-car.ax * 0.004, -0.045, 0.045));
+    [this.pitch, this.vp] = spring(this.pitch, this.vp, THREE.MathUtils.clamp(-car.ax * 0.0055, -0.05, 0.07));
     this.body.rotation.set(this.pitch, 0, this.roll); this.body.position.y = car.offroad ? Math.sin(p.x * 3.1 + p.z * 2.3) * 0.012 * Math.min(1, car.speed / 10) : 0;
+    const b = car.reverse ? 0 : Math.max(car.brake, car.hand * .7); for (const l of this.lights) l.material.opacity = b * .95;
     for (const w of this.wheels) { if (w.front) w.steer.rotation.y = car.steer; w.spin.rotation.x = car.wheelAng * (w.front ? 1 : 1.0); }
   }
+}
+
+let glowTex;
+function glow() {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, '#fff'); g.addColorStop(.18, '#ffffffb0'); g.addColorStop(.5, '#ffffff30'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return glowTex = new THREE.CanvasTexture(c);
 }

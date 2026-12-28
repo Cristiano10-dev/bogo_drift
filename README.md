@@ -30,6 +30,12 @@ También funciona con mando y en pantalla táctil.
 
 Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
 
+## Multijugador
+
+**Jugar en línea → Crear sala** da un código de 5 letras y un enlace para invitar (máximo 4 jugadores). Quien crea la sala elige pista y modo e inicia la partida; si se va, la sala se cierra. Los autos rivales no chocan entre sí.
+
+Usa WebRTC entre los navegadores (`src/net.js`) y el servidor público gratuito de PeerJS sólo para presentarlos. Algunas redes muy cerradas bloquean la conexión directa. Para usar un servidor propio: `npx peerjs --port 9000` y compilar con `VITE_PEER=host:puerto`.
+
 ## Modelos
 
 `public/` tiene versiones optimizadas; los GLB originales no están en el repo. Se regeneran con `tools/build-cars.sh <carpeta>` y `tools/prep-track.mjs`.

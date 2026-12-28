@@ -32,14 +32,16 @@
     <div class="race">
       <fieldset id="tracks"><legend>Pista</legend></fieldset>
       <fieldset id="modes"><legend>Modo</legend></fieldset>
-      <button id="go">Salir a pista</button>
+      <div id="room" hidden><p>Sala <b id="roomCode"></b> <button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
+      <div class="gos"><button id="go">Salir a pista</button><button id="online">Jugar en línea</button></div>
       <p id="record"></p>
     </div>
   </div>
 </main>
 
 <div id="hud" aria-hidden="true">
-  <div class="total"><span>Total</span><b id="total">0</b><small id="bestLine"></small></div>
+  <div class="total"><span>Total</span><b id="total">0</b><small id="bestLine"></small><ol id="board"></ol></div>
+  <div id="tags"></div><b id="count"></b>
   <div class="clock" id="clock"></div>
   <div class="live" id="live">
     <b id="pts">0</b>
@@ -59,7 +61,15 @@
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
 <dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
-<dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
+<dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
+<dialog id="onlineBox"><h2>Jugar en línea</h2>
+  <form id="onlineForm" novalidate>
+    <label for="pName">Tu nombre</label><input id="pName" maxlength="14" autocomplete="nickname" placeholder="Piloto">
+    <button type="button" id="create" class="main">Crear sala</button>
+    <label for="pCode">¿Te pasaron un código?</label><div class="code"><input id="pCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button id="join">Entrar</button></div>
+  </form>
+  <p id="onlineMsg" role="status"></p><p class="fine">Hasta 4 jugadores. La conexión es directa entre ustedes, así que los demás equipos de la sala pueden ver tu dirección IP: juega con gente conocida.</p>
+  <div class="row"><button id="onlineClose">Cerrar</button></div></dialog>
 <dialog id="creditsBox"><h2>Créditos</h2><p>Los modelos 3D son de sus autores en Sketchfab y se optimizaron para la web. Los que dicen NC no permiten uso comercial.</p><ul id="creditList"></ul><div class="row"><button class="main" id="creditsClose">Cerrar</button></div></dialog>
 <script type="module" src="./src/main.js"></script>
 </body>

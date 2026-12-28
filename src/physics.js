@@ -15,7 +15,7 @@ const tyre = (a) => { const s = Math.abs(a) / 0.155; return Math.sign(a) * (s < 
 export class Car {
   constructor(spec, map) { this.spec = spec; this.map = map; this.reset(0, 0, 0); }
   reset(x, z, yaw) {
-    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, drift: 0, on: false, target: 0, hold: 0, push: 0 });
+    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, stopT: 0, drift: 0, on: false, target: 0, hold: 0, push: 0 });
     this.y = this.map.height(x, z);
   }
   // input: { steer: -1(der)..1(izq), throttle, brake, hand }
@@ -25,7 +25,7 @@ export class Car {
     const sRate = Math.sign(input.steer) !== Math.sign(this.steerIn) || !input.steer ? 7.5 : 4.6;
     this.steerIn += clamp(input.steer - this.steerIn, -sRate * dt, sRate * dt);
     this.throttle += clamp(input.throttle - this.throttle, -9 * dt, 6 * dt);
-    this.brake += clamp(input.brake - this.brake, -12 * dt, 7 * dt);
+    this.brake += clamp(input.brake - this.brake, -14 * dt, 11 * dt);
     this.hand += clamp(input.hand - this.hand, -9 * dt, 16 * dt);
 
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
@@ -37,8 +37,9 @@ export class Car {
     const gripOf = (o) => { const s = map.surface(this.x + sy * o, this.z + cy * o); return s === ROAD ? 1 : s === KERB ? 0.95 : 0.62; };
     const gF = gripOf(A), gR = gripOf(-B); this.offroad = (gF < 0.8 ? 0.5 : 0) + (gR < 0.8 ? 0.5 : 0);
 
-    // Marcha atrás: freno con el auto casi detenido
-    if (this.brake > 0.1 && vf < 0.8 && this.throttle < 0.1) this.reverse = true;
+    // Marcha atrás: sólo tras quedar detenido un instante con el freno pisado
+    this.stopT = this.brake > 0.1 && speed < 0.6 && this.throttle < 0.1 ? this.stopT + dt : 0;
+    if (this.stopT > 0.28) this.reverse = true;
     if (this.throttle > 0.1 || (this.brake < 0.05 && vf > -0.3)) this.reverse = false;
 
     this.#driftState(dt, beta, vf, speed);
@@ -73,7 +74,7 @@ export class Car {
     const Fyf = -tyre(aF) * mu * gF * Nf * low, Fyr = -tyre(aR) * mu * gR * Nr * rearGrip * low;
 
     const vdir = Math.sign(vf) * clamp(Math.abs(vf) / 0.5, 0, 1);
-    let Fx = drive * (0.55 + 0.45 * gR) - vdir * (this.reverse ? 0 : this.brake * 10.5 * gF) - vdir * this.hand * 3.4 - vf * 0.012 * (1 + this.offroad * 9) - vdir * (0.14 + this.offroad * 1.3) - (this.throttle < 0.05 ? vdir * 0.9 : 0);
+    let Fx = drive * (0.55 + 0.45 * gR) - vdir * this.hand * (3.4 + 4.6 * (1 - Math.max(D, Math.min(1, Math.abs(this.steerIn) * 2)))) - vf * 0.012 * (1 + this.offroad * 9) - vdir * (0.14 + this.offroad * 1.3) - (this.throttle < 0.05 ? vdir * 0.9 : 0);
 
     const cs = Math.cos(this.steer), ss = Math.sin(this.steer), g = Math.min(gF, gR);
     let af = Fx - Fyf * ss, as = Fyf * cs + Fyr;
@@ -90,6 +91,11 @@ export class Car {
       // Con gas se recupera parte de la velocidad que se come el derrape
       const keep = D * this.throttle * 0.52 * Math.abs(lat * Math.sin(beta)) * (1 - this.offroad * 0.6) * clamp(1.3 - speed / (S.top * 0.6), 0, 1);
       af += keep * Math.cos(beta); as += keep * Math.sin(beta);
+    }
+    // Freno: se opone al avance real del auto, así también detiene de costado o rodando hacia atrás
+    if (!this.reverse && this.brake > 0.01 && speed > 0.01) {
+      const f = Math.min(this.brake * 13 * (gF * 0.6 + gR * 0.4), speed / dt);
+      af -= f * vf / speed; as -= f * vs / speed;
     }
     this.r = clamp(this.r + M * dt, -3.4, 3.4);
     if (speed < 3) this.r += (vf * Math.tan(this.steer) / BASE - this.r) * Math.min(1, 10 * dt) * (1 - low);
