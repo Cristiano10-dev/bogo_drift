@@ -32,7 +32,7 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
 
 ## Modos y ayudas
 
-- **Libre** es **Bogo**, una ciudad abierta inspirada en Bogotá: siempre en línea, con un auto al azar en cada entrada y punto de encuentro en la Plaza de Bolívar. Tiene tres edificios a los que se sube por rampas (parqueadero, centro comercial y una obra con salto desde la azotea), parques, plaza de toros y La Candelaria.
+- **Libre** es **Bogo**, una ciudad abierta inspirada en Bogotá: siempre en línea, con un auto al azar en cada entrada (o el que elijas en el menú) y punto de encuentro en la Plaza de Bolívar. Tiene tres edificios a los que se sube por rampas (parqueadero, centro comercial y una obra con salto desde la azotea), parques, plaza de toros y La Candelaria.
   - `src/city.js` es el plano: de ahí salen la física por niveles y el modelo (`node tools/make-bogo.mjs` genera `public/tracks/bogo.glb`). Si cambias el plano, vuelve a generar el GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.
 - **90 segundos** y **Carrera** a 3 vueltas contra 3 rivales (o contra tus amigos en línea). `src/race.js`.
