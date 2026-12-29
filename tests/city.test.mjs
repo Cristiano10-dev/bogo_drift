@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CityMap, FLOOR, LIM, K, GOALS, guide } from '../src/city.js';
+import { CityMap, FLOOR, LIM, K, GOALS } from '../src/city.js';
 import { PATH, LENGTH, TOP, VIEW, room, ground } from '../src/calera.js';
 import { Items } from '../src/items.js';
 import { Duel } from '../src/duel.js';
@@ -54,7 +54,6 @@ test('la subida a La Calera se hace manejando, sin escalones ni huecos', () => {
 test('ítems y metas quedan en lugares alcanzables', () => {
   for (const i of map.items) { assert.ok(map.dist(i.x, i.z, i.y) > 1.2, `${i.k} en ${i.x / K}, ${i.z / K}: ${map.dist(i.x, i.z, i.y)}`); assert.ok(Math.abs(map.height(i.x, i.z, i.y) - i.y) < .3, `${i.k} altura ${map.height(i.x, i.z, i.y)} / ${i.y}`); }
   for (const g of GOALS) { assert.ok(map.dist(g.x, g.z, g.y) > 2, g.n); assert.ok(Math.abs(map.height(g.x, g.z, g.y) - g.y) < .1, g.n); }
-  let p = { x: -300, z: 100 }; for (let k = 0; k < 400 && Math.hypot(p.x - GOALS[0].x, p.z - GOALS[0].z) > 10; k++) { const q = guide(p.x, p.z, GOALS[0]), d = Math.hypot(q.x - p.x, q.z - p.z) || 1, m = Math.min(12, d + 6); p = { x: p.x + (q.x - p.x) / d * m, z: p.z + (q.z - p.z) / d * m }; } assert.ok(Math.hypot(p.x - GOALS[0].x, p.z - GOALS[0].z) < 12, 'la guía lleva al mirador');
 });
 test('x2 dura 60 segundos y el ítem vuelve a salir', () => {
   const it = new Items([{ k: 'x2', x: 0, z: 0, y: 0 }]); assert.equal(it.step(.1, 0, 9, 0), null); assert.equal(it.step(.1, 1, 0, 1).k, 'x2'); assert.equal(it.mult, 2);

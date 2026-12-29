@@ -156,8 +156,3 @@ export const GOALS = [
   { n: 'Mirador de La Calera', x: VIEW.x, z: VIEW.z, y: TOP }, { n: 'Plaza de Bolívar', x: 152, z: 200 }, { n: 'Calle 100 con Carrera 30', x: -240, z: -240 }, { n: 'Calle 6 con Carrera 30', x: -240, z: 240 }, { n: 'Zona Rosa', x: 80, z: -178 }, { n: 'Plaza de Toros', x: 80, z: -63 },
   { n: 'Parque Simón Bolívar', x: -162, z: -94 }, { n: 'Azotea El Dorado', x: -190, z: 64, y: FLOOR * 4 }, { n: 'Portal de la 26', x: -112, z: 0 }, { n: 'Chorro de Quevedo', x: 138.6, z: 46.7 }, { n: 'Calle 100 con Circunvalar', x: 230, z: -240 },
 ].map((g, i) => i ? { y: 0, ...g, x: g.x * K, z: g.z * K } : g);
-// Hacia dónde apuntar la flecha: a La Calera se entra y se sale por su única vía
-export function guide(x, z, g) {
-  const up = g.x > EDGE, on = x > EDGE - 6; if (!on && up) return { x: EDGE - 4, z: GATE }; if (!on) return g;
-  if (up && Math.hypot(x - g.x, z - g.z) < 50) return g; const n = near(x, z); if (!n) return up ? g : PATH.at(-2); if (!up && n.i < 14) return { x: EDGE - 20, z: GATE }; return PATH[Math.max(0, Math.min(PATH.length - 1, n.i + (up ? 13 : -13)))];
-}

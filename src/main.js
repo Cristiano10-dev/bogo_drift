@@ -8,11 +8,13 @@ import { Fx } from './fx.js';
 import { Sound } from './audio.js';
 import { Input } from './input.js';
 import { ROAD } from './map.js';
-import { ROADS, GOALS, guide } from './city.js';
+import { ROADS, GOALS } from './city.js';
 import { PATH, VIEW } from './calera.js';
 import { Items, KINDS } from './items.js';
 import { Duel } from './duel.js';
 import { Pickups } from './pickups.js';
+import { Nav, PLACES, along, point } from './nav.js';
+import { CityChart } from './chart.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -115,10 +117,36 @@ function duelUi() {
   const on = screen === 'play' && !!net.city; foe = null; if (on && duel.st === 'idle') { let b = 17; for (const r of net.remotes.values()) if (r.pos && Math.abs(r.pos.y - car.y) < 2.5) { const d = Math.hypot(r.pos.x - car.x, r.pos.z - car.z); if (d < b) { b = d; foe = r; } } }
   const who = nameOf(duel.rival) ?? '', key = document.body.classList.contains('touch') ? '' : ' (E)', no = document.body.classList.contains('touch') ? '' : ' (Q)', S = !on ? null : duel.st === 'asked' ? [`${who} te reta a llegar primero a ${duel.goal.n}`, 'Aceptar' + key, 'Rechazar' + no] : duel.st === 'asking' ? [`Esperando a ${who}. Meta: ${duel.goal.n}`, '', 'Cancelar' + no] : duel.racing ? null : foe ? [`${foe.name} está cerca`, 'Retar a duelo' + key, ''] : null;
   $('duel').hidden = !S; const t = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; e.hidden = !v; }; if (S) { t('duelText', S[0]); t('duelYes', S[1]); t('duelNo', S[2]); }
-  const G = on && duel.racing ? duel.goal : null; $('goal').hidden = !G; if (!G) return;
-  const w = guide(car.x, car.z, G), a = Math.atan2(w.x - car.x, w.z - car.z), cam = world.camera.getWorldDirection(new THREE.Vector3()), d = Math.hypot(G.x - car.x, G.z - car.z), r = net.remotes.get(duel.rival)?.pos, e = r ? Math.hypot(G.x - r.x, G.z - r.z) : 1e9;
-  $('goalArrow').style.transform = `rotate(${(Math.atan2(cam.x, cam.z) - a) * RAD}deg)`; t('goalName', G.n); t('goalInfo', duel.st === 'wait' ? 'Llegaste. Esperando el resultado' : `${Math.round(d)} m. ${clockText(duel.time)}. ${d <= e ? 'Vas primero' : 'Vas segundo'}`);
+  const G = on ? way.goal : null; $('goal').hidden = !G; if (!G || !way.path) return;
+  const w = point(way.path, way.pos.s + Math.max(16, way.pos.d * 1.5)), a = Math.atan2(w.x - car.x, w.z - car.z), cam = world.camera.getWorldDirection(new THREE.Vector3()), d = way.left, D = Math.hypot(G.x - car.x, G.z - car.z), r = net.remotes.get(duel.rival)?.pos, e = r ? Math.hypot(G.x - r.x, G.z - r.z) : 1e9;
+  $('goalArrow').style.transform = `rotate(${(Math.atan2(cam.x, cam.z) - a) * RAD}deg)`; t('goalName', G.n); t('goalInfo', !duel.racing ? `${Math.round(d)} m por la ruta` : duel.st === 'wait' ? 'Llegaste. Esperando el resultado' : `${Math.round(d)} m. ${clockText(duel.time)}. ${D <= e ? 'Vas primero' : 'Vas segundo'}`);
 }
+// ---------- Ruta: a la meta del duelo o al lugar elegido en el mapa ----------
+const way = {
+  to: null, path: null, pos: { s: 0, d: 0 }, wait: 0, nav: null,
+  set(p) { this.to = p; this.path = null; this.wait = 0; if (p) this.update(1); },
+  get goal() { return duel.racing ? duel.goal : this.to; },
+  get left() { return this.path ? Math.max(0, this.path.at(-1).s - this.pos.s) : 0; },
+  update(dt) {
+    const g = map?.deep ? this.goal : null; this.wait -= dt; if (!g) { this.path = null; return; } const y = car.air ? map.height(car.x, car.z, car.y) : car.y;
+    if (this.path?.g === g) this.pos = along(this.path, car.x, y, car.z);
+    if (this.path?.g !== g || this.pos.d > 24 && this.wait <= 0) { this.wait = 1.2; this.nav = this.nav?.map === map ? this.nav : new Nav(map); const r = this.nav.route({ x: car.x, y, z: car.z }, g); this.path = r ?? [{ x: car.x, y, z: car.z, s: 0 }, { ...g, s: Math.hypot(g.x - car.x, g.z - car.z) }]; this.path.g = g; this.pos = along(this.path, car.x, y, car.z); }
+    if (!duel.racing && Math.hypot(g.x - car.x, g.z - car.z) < 14 && Math.abs(g.y - car.y) < 3) { news(`Llegaste a ${g.n}`, 'hot'); sound.chime([0, 7, 12]); this.set(null); }
+  },
+};
+const chart = new CityChart($('bigMap'), (p) => pickPlace(p));
+function pickPlace(p) {
+  if (duel.racing) { $('mapNote').textContent = 'En un duelo la ruta va a la meta.'; return; }
+  way.set(p); chart.draw(); placesUi();
+}
+function placesUi() {
+  const g = way.goal; $('mapNote').textContent = duel.racing ? `Duelo hacia ${g.n}` : g ? `Ruta a ${g.n}: ${Math.round(way.left)} m` : 'Toca un lugar para trazar la ruta. También sirve cualquier punto del mapa.'; $('mapClear').hidden = !way.to || duel.racing;
+  const L = far.sort((a, b) => a[1] - b[1]); $('places').replaceChildren(...L.map(([p, d]) => { const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small'); b.textContent = p.n; s.textContent = `${Math.round(d)} m`; b.append(s); b.classList.toggle('on', p === g); b.onclick = () => pickPlace(p); li.append(b); return li; }));
+}
+let far = []; // metros por la ruta desde donde está el auto
+function openMap() { if (screen !== 'play' || !map.deep || paused || $('mapBox').open) return; input.clear(); way.nav = way.nav?.map === map ? way.nav : new Nav(map); const o = { x: car.x, y: car.air ? map.height(car.x, car.z, car.y) : car.y, z: car.z }; far = PLACES.map((p) => [p, way.nav.route(o, p)?.at(-1).s ?? 0]); $('mapBox').showModal(); chart.open({ map, car, items, way, players: () => [...net.remotes.values()].filter((r) => r.pos).map((r) => ({ x: r.pos.x, z: r.pos.z, n: r.name, c: colorOf(r.id) })) }); placesUi(); }
+$('mapBtn').onclick = () => { openMap(); $('mapBtn').blur(); }; $('mapClear').onclick = () => { way.set(null); chart.draw(); placesUi(); }; $('mapBox').addEventListener('keydown', (e) => { if (e.code === 'KeyM') { e.preventDefault(); e.stopPropagation(); $('mapBox').close(); } });
+
 // ---------- Partida ----------
 function enterCity() { const name = cleanName($('cName').value || store.get('name', '') || `Piloto ${Math.floor(Math.random() * 900 + 100)}`); store.set('name', name); $('cName').value = $('pName').value = name; net.enter({ name, car: CARS[carIdx].id }); go({ left: 0, hold: 0 }); }
 let later = false, raceOn = false, pending = null, bots = [], prog = null, raceT = 0, raceAt = 0, fin = 0;
@@ -134,8 +162,8 @@ function go(m) {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   raceOn = true; hold = m.hold; endAt = net.active && mode.secs ? performance.now() + (m.left + m.hold) * 1000 : 0; if (mode.laps && !net.active) hold = 3; raceT = fin = 0; raceAt = net.active ? performance.now() + hold * 1000 : 0; for (const r of net.remotes.values()) { r.prog = r.seen = null; r.fin = 0; }
   makeBots();
-  sound.start(); document.activeElement?.blur(); score.reset(); items?.reset(); fx.clear(); toStart(); clock = m.left; over = false; paused = false; hintT = 9; hud.reset(); show('play');
-  $('hint').textContent = track === CITY ? 'Estás en la Plaza de Bolívar. Recoge los ítems, sube a La Calera por la Circunvalar y acércate a otro piloto para retarlo.' : document.body.classList.contains('touch') ? 'Mantén Gas y dobla. Un toque a Mano suelta la cola; sigue doblando para sostener el drift.' : 'Acelera con ↑ o W y dobla con ← →. Un toque a Espacio suelta la cola; sigue doblando para sostener el drift.';
+  sound.start(); document.activeElement?.blur(); score.reset(); way.set(null); items?.reset(); fx.clear(); toStart(); clock = m.left; over = false; paused = false; hintT = 9; hud.reset(); show('play');
+  $('hint').textContent = track === CITY ? `${document.body.classList.contains('touch') ? 'Toca el minimapa' : 'Pulsa M'} para abrir el mapa y elegir a dónde ir. Recoge ítems y acércate a otro piloto para retarlo.` : document.body.classList.contains('touch') ? 'Mantén Gas y dobla. Un toque a Mano suelta la cola; sigue doblando para sostener el drift.' : 'Acelera con ↑ o W y dobla con ← →. Un toque a Espacio suelta la cola; sigue doblando para sostener el drift.';
 }
 function garage() { if (score.active) bank(score.finish('fin')); over = true; $('pause').close(); $('result').close(); paused = false; hold = 0; bots = []; rivals.clear(); toStart(); fx.clear(); if (track === CITY) { duel.quit(); duel.clear(); $('news').replaceChildren(); net.leave(); rivals.clear(); pickCar(cityCar()); } menuUi(); show('menu'); roomUi(); }
 function pause(p) { if (screen !== 'play' || over) return; paused = p; if (p) { input.clear(); $('pause').showModal(); } else $('pause').close(); }
@@ -172,7 +200,7 @@ world.ambience = amb; setupUi(); document.querySelectorAll('.setup').forEach((b)
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); const again = () => { if (net.city) { go({ left: 0, hold: 0 }); return; } if (net.active && !net.host) return; if (net.active) net.start(mode.secs); else go({ left: mode.secs ?? 0, hold: 0 }); };
 $('restart').onclick = again; $('exit').onclick = $('exit2').onclick = garage; $('again').onclick = again;
 $('mute').onclick = () => { sound.mute(!sound.muted); $('mute').textContent = sound.muted ? 'Activar sonido' : 'Silenciar'; };
-$('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
+$('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
 $('credits').onclick = () => $('creditsBox').showModal(); $('creditsClose').onclick = () => $('creditsBox').close();
 $('creditList').innerHTML = [...CARS, ...TRACKS].filter((c) => !c.own).map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a><br>${c.author}, ${c.license}</li>`).join('');
 addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); sound.update(car, false); } });
@@ -180,7 +208,7 @@ const input = new Input((code, e) => {
   if (screen === 'menu') { if (code === 'ArrowLeft' && !['radio', 'text'].includes(document.activeElement?.type)) choose(carIdx - 1); if (code === 'ArrowRight' && !['radio', 'text'].includes(document.activeElement?.type)) choose(carIdx + 1); if (code === 'Enter' && document.activeElement === document.body) $('go').click(); return; }
   if (code === 'Escape' || code === 'KeyP') { e?.preventDefault(); pause(!paused); } // sin preventDefault, la misma pulsación cierra el diálogo
   if (paused) return;
-  if (code === 'KeyE') challenge(); if (code === 'KeyQ') duel.quit(); if (code === 'KeyR') respawn(); if (code === 'KeyC') { camMode = (camMode + 1) % 3; camPos = null; } if (code === 'KeyM') $('mute').click();
+  if (code === 'KeyE') challenge(); if (code === 'KeyQ') duel.quit(); if (code === 'KeyR') respawn(); if (code === 'KeyC') { camMode = (camMode + 1) % 3; camPos = null; } if (code === 'KeyM') openMap(); if (code === 'KeyN') $('mute').click();
 });
 
 // ---------- En línea ----------
@@ -290,7 +318,7 @@ const hud = {
     if (mode.laps) { t('clock', clockText(raceT)); const st = standings(); t('lap', `Puesto ${st.findIndex((e) => e.me) + 1} de ${st.length}. Vuelta ${Math.min(laps(), prog.lap)} de ${laps()}`); if (prog.off > 32 && !fin) { t('hint', 'Te saliste del circuito. Pulsa R para volver.'); hintT = .5; } $('clock').parentElement.classList.remove('low'); } else t('lap', map.deep ? map.where(car.x, car.z, car.y) : '');
     if (mode.secs) { clock = Math.max(0, clock); t('clock', `${Math.floor(clock / 60)}:${String(Math.ceil(clock) % 60).padStart(2, '0')}`); $('clock').parentElement.classList.toggle('low', clock < 11); } else if (!mode.laps) t('clock', !net.city ? '' : !net.online ? 'Conectando…' : net.players.length > 1 ? `${net.players.length} en la ciudad` : 'En línea');
     t('count', hold > 0 ? String(Math.ceil(hold)) : ''); this.bt = (this.bt ?? 0) - dt; if (this.bt < 0) { this.bt = .25; board(); }
-    duelUi(); if (items) { const F = [...items.on], ul = $('fx'); while (ul.children.length > F.length) ul.lastChild.remove(); F.forEach(([k, s], i) => { const li = ul.children[i] ?? ul.appendChild(document.createElement('li')), v = `${KINDS[k].name} ${Math.ceil(s)}`; if (li.textContent !== v) li.textContent = v; li.style.setProperty('--c', KINDS[k].color); li.style.setProperty('--p', s / KINDS[k].secs); }); }
+    way.update(dt); duelUi(); if (items) { const F = [...items.on], ul = $('fx'); while (ul.children.length > F.length) ul.lastChild.remove(); F.forEach(([k, s], i) => { const li = ul.children[i] ?? ul.appendChild(document.createElement('li')), v = `${KINDS[k].name} ${Math.ceil(s)}`; if (li.textContent !== v) li.textContent = v; li.style.setProperty('--c', KINDS[k].color); li.style.setProperty('--p', s / KINDS[k].secs); }); }
     hintT -= dt; $('hint').style.opacity = hintT > 0 ? 1 : 0; mini.draw();
   },
 };
@@ -310,8 +338,8 @@ const mini = {
   // Ciudad: el auto al centro; lo que queda lejos se marca en el borde
   around() {
     const g = $('mini').getContext('2d'), [cx, cy] = this.f(car.x, car.z), dot = (x, z, r, col, edge) => { let [u, v] = this.f(x, z); u -= cx; v -= cy; const m = Math.max(Math.abs(u), Math.abs(v)); if (m > 100) { if (!edge) return; u *= 100 / m; v *= 100 / m; } g.beginPath(); g.arc(110 + u, 110 + v, r, 0, 7); g.fillStyle = col; g.fill(); if (r > 4) { g.lineWidth = 2.5; g.strokeStyle = '#14181d'; g.stroke(); } };
-    g.save(); g.clearRect(0, 0, 220, 220); g.beginPath(); g.roundRect(0, 0, 220, 220, 18); g.clip(); g.fillStyle = '#14181dd9'; g.fillRect(0, 0, 220, 220); g.drawImage(this.bg, 110 - cx, 110 - cy);
-    for (const i of items.list) if (i.off <= 0) dot(i.x, i.z, 3.4, KINDS[i.k].color === '#ffffff' ? '#e24fa0' : KINDS[i.k].color); if (duel.racing) dot(duel.goal.x, duel.goal.z, 10, '#f0381b', 1); for (const r of net.remotes.values()) if (r.pos) dot(r.pos.x, r.pos.z, 6.5, colorOf(r.id), 1);
+    g.save(); g.clearRect(0, 0, 220, 220); g.beginPath(); g.roundRect(0, 0, 220, 220, 18); g.clip(); g.fillStyle = '#14181dd9'; g.fillRect(0, 0, 220, 220); g.drawImage(this.bg, 110 - cx, 110 - cy); if (way.path) { g.beginPath(); const p = this.f(car.x, car.z); g.moveTo(110, 110); for (const q of way.path) if (q.s > way.pos.s) { const [u, v] = this.f(q.x, q.z); g.lineTo(110 + u - p[0], 110 + v - p[1]); } g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#1b6fff'; g.stroke(); }
+    for (const i of items.list) if (i.off <= 0) dot(i.x, i.z, 3.4, KINDS[i.k].color === '#ffffff' ? '#e24fa0' : KINDS[i.k].color); if (way.goal) dot(way.goal.x, way.goal.z, 10, '#f0381b', 1); for (const r of net.remotes.values()) if (r.pos) dot(r.pos.x, r.pos.z, 6.5, colorOf(r.id), 1);
     g.translate(110, 110); g.rotate(-car.yaw); g.beginPath(); g.moveTo(0, 13); g.lineTo(8, -8); g.lineTo(-8, -8); g.closePath(); g.fillStyle = '#f0381b'; g.strokeStyle = '#14181d'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore();
   },
   draw() { if (this.city) { this.around(); return; } const g = $('mini').getContext('2d'); g.clearRect(0, 0, 220, 220); g.drawImage(this.bg, 0, 0); const [x, y] = this.f(car.x, car.z); g.save(); g.translate(x, y); g.rotate(-car.yaw); g.beginPath(); g.moveTo(0, 13); g.lineTo(8, -8); g.lineTo(-8, -8); g.closePath(); g.fillStyle = '#f0381b'; g.strokeStyle = '#14181d'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore();
@@ -405,7 +433,7 @@ function frame(now) {
   if (live) fx.emit(dt, car, view, map, tint, dust);
   rivals.update(now, Math.min(dt, .033));
   if (live || screen === 'play' && net.active) { fx.update(dt, world.renderer.domElement.height); hud.update(dt); world.adapt(ms); }
-  pickups.update(dt, world.camera, screen === 'play' && duel.racing ? duel.goal : null); sound.update(car, live); if (!paused || net.active) camera(p, dt); rivals.tags(); world.render(view.group.position);
+  pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(car, live); if (!paused || net.active) camera(p, dt); rivals.tags(); world.render(view.group.position);
 }
-window.bogo = { net, duel, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
+window.bogo = { net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
 carIdx = cityCar(); requestAnimationFrame(frame); loadTrack();

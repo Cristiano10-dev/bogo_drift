@@ -60,10 +60,12 @@
   <div class="tl"><button data-k="left" aria-label="Izquierda">‹</button><button data-k="right" aria-label="Derecha">›</button></div>
   <div class="tr"><button data-k="hand">Mano</button><button data-k="brake">Freno</button><button data-k="gas">Gas</button></div>
 </div>
+<button id="mapBtn" aria-label="Abrir el mapa de la ciudad"><span>Mapa</span></button>
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
 <dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
+<dialog id="mapBox"><div class="top"><h2>Mapa de Bogo</h2><button id="mapClear">Quitar ruta</button><button class="close">Cerrar</button></div><div class="mapa"><canvas id="bigMap" aria-label="Mapa de la ciudad. También puedes elegir el lugar en la lista."></canvas><div><p id="mapNote" role="status"></p><ul id="places"></ul></div></div></dialog>
 <dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
 <dialog id="carBox" class="wide"><div class="top"><h2>Elige tu auto</h2><button class="close">Cerrar</button></div><div id="cars"></div></dialog>
 <dialog id="trackBox" class="wide"><div class="top"><h2>Elige la pista</h2><button class="close">Cerrar</button></div><fieldset id="tracks"></fieldset></dialog>
