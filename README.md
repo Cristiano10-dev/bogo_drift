@@ -41,6 +41,7 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - `src/city.js` es el plano: de ahí salen la física por niveles y el modelo (`node tools/make-bogo.mjs` genera `public/tracks/bogo.glb`). Si cambias el plano, vuelve a generar el GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.
   - Solo en Libre los autos chocan entre sí (`touch` en `src/race.js`): cada equipo mueve solo el suyo. Al aparecer hay 2,5 s en que se atraviesan, con el nombre atenuado.
+- **Cámaras** (`C`): cerca, lejos, capó y cinematográfica, que cambia de plano sola (`src/cine.js`).
 - **90 segundos** y **Carrera** a 3 vueltas contra 3 rivales (o contra tus amigos en línea). `src/race.js`.
 - **Ayuda de drift**: asistida, ajustable (contravolante, control del ángulo y conservar velocidad, de 0 a 100 %) o manual.
 - **Ambiente**: día, atardecer o noche con faros.

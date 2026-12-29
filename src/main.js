@@ -16,6 +16,7 @@ import { Pickups } from './pickups.js';
 import { Nav, PLACES, along, point } from './nav.js';
 import { CityChart } from './chart.js';
 import { Ranking } from './ranking.js';
+import { Cine } from './cine.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -216,7 +217,7 @@ world.ambience = amb; setupUi(); document.querySelectorAll('.setup').forEach((b)
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); const again = () => { if (net.city) { go({ left: 0, hold: 0 }); return; } if (net.active && !net.host) return; if (net.active) net.start(mode.secs); else go({ left: mode.secs ?? 0, hold: 0 }); };
 $('restart').onclick = again; $('exit').onclick = $('exit2').onclick = garage; $('again').onclick = again;
 $('mute').onclick = () => { sound.mute(!sound.muted); $('mute').textContent = sound.muted ? 'Activar sonido' : 'Silenciar'; };
-$('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['T', 'Ver el ranking de duelos'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
+$('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara (la última es de cine)'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['T', 'Ver el ranking de duelos'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
 $('credits').onclick = () => $('creditsBox').showModal(); $('creditsClose').onclick = () => $('creditsBox').close();
 $('creditList').innerHTML = [...CARS, ...TRACKS].filter((c) => !c.own).map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a><br>${c.author}, ${c.license}</li>`).join('');
 addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); sound.update(car, false); } });
@@ -224,7 +225,7 @@ const input = new Input((code, e) => {
   if (screen === 'menu') { if (code === 'ArrowLeft' && !['radio', 'text'].includes(document.activeElement?.type)) choose(carIdx - 1); if (code === 'ArrowRight' && !['radio', 'text'].includes(document.activeElement?.type)) choose(carIdx + 1); if (code === 'Enter' && document.activeElement === document.body) $('go').click(); return; }
   if (code === 'Escape' || code === 'KeyP') { e?.preventDefault(); pause(!paused); } // sin preventDefault, la misma pulsación cierra el diálogo
   if (paused) return;
-  if (code === 'KeyE') challenge(); if (code === 'KeyQ') duel.quit(); if (code === 'KeyR') respawn(); if (code === 'KeyC') { camMode = (camMode + 1) % 3; camPos = null; } if (code === 'KeyM') openMap(); if (code === 'KeyT') openRank(); if (code === 'KeyN') $('mute').click();
+  if (code === 'KeyE') challenge(); if (code === 'KeyQ') duel.quit(); if (code === 'KeyR') respawn(); if (code === 'KeyC') nextCam(); if (code === 'KeyM') openMap(); if (code === 'KeyT') openRank(); if (code === 'KeyN') $('mute').click();
 });
 
 // ---------- En línea ----------
@@ -365,6 +366,10 @@ const mini = {
 };
 
 // ---------- Cámara ----------
+const CAMS = ['Cerca', 'Lejos', 'Desde el capó', 'Cinematográfica'], cine = new Cine();
+function setCam(i) { camMode = i; camPos = null; cine.reset(); document.body.dataset.cam = i === 3 ? 'cine' : ''; store.set('cam', i); }
+function nextCam() { setCam((camMode + 1) % CAMS.length); $('hint').textContent = `Cámara: ${CAMS[camMode]}`; hintT = 1.8; }
+$('camBtn').onclick = () => { if (!paused && screen === 'play') nextCam(); $('camBtn').blur(); };
 let camPos = null, camYaw = 0, look = new THREE.Vector3(), shake = 0, orbit = 0;
 // Busca una sola vez por pista el ángulo sin nada entre la cámara y el auto (tribunas, torres, árboles)
 const views = new Map(), ray = new THREE.Raycaster();
@@ -393,6 +398,11 @@ function camera(p, dt) {
   if (cam.view) cam.clearViewOffset();
   const sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), b = car.speed > 4 && car.vf > 0 ? clamp(car.beta, -1, 1) : 0;
   if (camMode === 2) { cam.position.set(p.x + sy * .55, at.y + 1.32, p.z + cy * .55); look.set(p.x + sy * 12, at.y + .7, p.z + cy * 12); cam.lookAt(look); fov(74); return; }
+  if (camMode === 3) {
+    const r = cine.step(map, { x: p.x, y: at.y, z: p.z, yaw: p.yaw, beta: car.beta, speed: car.speed, vf: car.vf }, dt), k = r.cut ? 1 : 1 - Math.exp(-dt * 9), T = performance.now() / 1000, n = Math.min(.03, .008 + car.speed * .0006) + shake * shake * .25; shake = Math.max(0, shake - dt * 2.6);
+    cam.position.set(...r.pos); cam.position.x += Math.sin(T * 2.3) * n; cam.position.y += Math.sin(T * 3.1 + 1) * n; if (r.cut) look.set(...r.look); else look.lerp(new THREE.Vector3(...r.look), k); cam.lookAt(look); cam.rotateZ(Math.sin(T * 1.3) * n * .25);
+    if (r.cut) { cam.fov = r.fov; cam.updateProjectionMatrix(); } else fov(r.fov, dt); return;
+  }
   // Persecución: gira hacia donde viaja el auto, así el derrape se ve de costado
   const want = p.yaw + b * .62, far = camMode === 1, dist = (far ? 8.6 : 5.9) + car.speed * .028, hgt = far ? 3.1 : 2.05;
   if (!camPos) { camYaw = want; camPos = new THREE.Vector3(); camY = at.y; look.set(p.x, at.y + .9, p.z); }
@@ -454,4 +464,4 @@ function frame(now) {
   pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(car, live); if (!paused || net.active) camera(p, dt); rivals.tags(); world.render(view.group.position);
 }
 window.bogo = { net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
-carIdx = cityCar(); requestAnimationFrame(frame); loadTrack();
+carIdx = cityCar(); setCam([0, 1, 2, 3].includes(store.get('cam')) ? store.get('cam') : 0); requestAnimationFrame(frame); loadTrack();
