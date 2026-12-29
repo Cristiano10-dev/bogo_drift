@@ -173,3 +173,7 @@ body.touch #mapBtn{bottom:auto;top:calc(96px + var(--safe-t));width:110px;height
 @media (max-height:520px){#mapBox{padding:10px;height:97dvh;max-height:97dvh}#mapBox[open]{gap:8px}#mapBox h2{font-size:18px}#mapBox .top button{min-height:36px}.mapa{grid-template-columns:1fr 200px}#mapNote{min-height:0;font-size:13px}#places button{padding:7px 10px;font-size:13px}}
 #mapNote{flex:none}
 @media (max-width:560px){#mapBox h2{font-size:18px}#mapBox .top button{padding:0 11px;font-size:14px;white-space:nowrap}}
+/* Ranking */
+#menu header nav{display:flex;gap:22px}#rankBox table{width:100%;border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}#rankBox th{text-align:left;font-size:14px;font-weight:600;padding:6px 10px;opacity:.85}#rankBox td{padding:10px;border-top:1px solid #ffffff1f;font-weight:700}#rankBox :is(th,td):nth-child(n+3){text-align:right}#rankBox tr.me td{background:var(--hot)}#rankBox tr.me td:first-child{border-radius:10px 0 0 10px}#rankBox tr.me td:last-child{border-radius:0 10px 10px 0}#rankMine{font-weight:700}
+@media (max-width:560px){#rankBox :is(th,td){padding:9px 6px}#rankBox th{font-size:13px}}
+@media (max-height:520px){#menu .link{margin-right:0!important}#menu header nav{margin-right:min(360px,48vw)}#rankBox{padding:18px 24px}#rankBox td{padding:6px 10px}}

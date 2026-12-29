@@ -36,6 +36,7 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - **Vía a La Calera**: ascenso de 1,4 km con curvas de herradura hasta el mirador (`src/calera.js`). Se entra por la Avenida Circunvalar.
   - **Duelos**: cerca de otro piloto, `E` lo reta y `Q` rechaza o abandona. Gana quien llegue primero a la meta y el resultado se anuncia a toda la ciudad (`src/duel.js`).
   - **Mapa**: `M` (o tocar el minimapa) abre el plano con el nombre de cada lugar (`src/chart.js`). Al elegir uno se traza la ruta por las calles, las rampas o La Calera (`src/nav.js`) y se marca con flechas en el piso.
+  - **Ranking de duelos** (`T`): no hay servidor propio. Cada equipo guarda una copia, las copias se combinan al encontrarse y cada piloto deja su fila (apodo, ganados y perdidos) retenida en los relevos MQTT públicos (`src/ranking.js`). Es para jugar entre amigos: esos relevos pueden borrar datos y nadie verifica los resultados.
   - **Ítems**: drift x2 (60 s), drift x3 (25 s), turbo, escudo y puntos (`src/items.js`).
   - `src/city.js` es el plano: de ahí salen la física por niveles y el modelo (`node tools/make-bogo.mjs` genera `public/tracks/bogo.glb`). Si cambias el plano, vuelve a generar el GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.

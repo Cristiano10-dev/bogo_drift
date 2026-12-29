@@ -10,7 +10,7 @@ export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '
 const okCar = (id) => CARS.some((c) => c.id === id) ? id : CARS[0].id;
 
 // Ciudad: una sola sala pública sin anfitrión. Todos publican y escuchan el mismo tema en los relevos
-const PLAZA = 'bogo-drift-ciudad/1', CROWD = 15, okId = (s) => /^c[0-9a-f]{16}$/.test(s);
+const PLAZA = 'bogo-drift-ciudad/1', TABLE = 'bogo-drift-ciudad/tabla', CROWD = 15, okId = (s) => /^c[0-9a-f]{16}$/.test(s);
 // Estado de un auto: 15 números. Lo que llega de la red se valida antes de usarse.
 const KEYS = ['x', 'y', 'z', 'yaw', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake', 'offroad', 'live', 'total', 'fin'];
 export const pack = (seq, t, c, live, total, fin = 0) => [seq, Math.round(t), ...[c.x, c.y ?? 0, c.z, c.yaw, c.vx, c.vz, c.steer, c.slide, c.spin, c.hand, c.reverse ? 0 : c.brake, c.offroad].map((v) => Math.round(v * 1000) / 1000), Math.round(live), Math.round(total), Math.round(fin * 100) / 100];
@@ -43,7 +43,7 @@ export class Remote {
 }
 
 export class Net {
-  // on: { room(), start(msg), closed(texto) } y en la ciudad { direct(de, msg), news(de, msg), left(id) }
+  // on: { room(), start(msg), closed(texto) } y en la ciudad { direct(de, msg), news(de, msg), left(id), met(id), rows(filas), row() }
   constructor(on) { this.on = on; this.reset(); }
   reset() { this.peer = null; this.hubs = []; this.code = ''; this.host = false; this.me = null; this.players = []; this.remotes = new Map(); this.conns = new Map(); this.seq = 0; this.track = null; this.mode = null; this.race = null; this.city = false; }
   get online() { return this.city && this.hubs.length > 0; }
@@ -98,20 +98,25 @@ export class Net {
     Object.assign(this, { code: 'BOGO', city: true, me: id, mode: 'free', players: [{ id, name: cleanName(name), car }], beat: 0, tick: 0, said: 0 }); this.on.room();
     const here = () => this.city && this.me === id, dial = async (u) => {
       for (let wait = 3000; here(); wait = Math.min(30000, wait * 1.6)) {
-        try { let end; const cut = new Promise((k) => { end = k; }), r = await relay(u, PLAZA, { topic: PLAZA, msg: { i: id, bye: 1 } }, (m) => here() && this.#heard(m), () => end()); if (!here()) return r.close(); this.hubs.push(r); this.#hello(); this.on.room(); wait = 3000; await cut; if (!here()) return; this.hubs = this.hubs.filter((h) => h !== r); this.on.room(); } catch { /* sin este relevo */ }
+        try { let end; const cut = new Promise((k) => { end = k; }), r = await relay(u, [PLAZA, `${TABLE}/+`], { topic: PLAZA, msg: { i: id, bye: 1 } }, (m) => here() && this.#heard(m), () => end()); if (!here()) return r.close(); this.hubs.push(r); this.#hello(); this.sign(); this.on.room(); wait = 3000; await cut; if (!here()) return; this.hubs = this.hubs.filter((h) => h !== r); this.on.room(); } catch { /* sin este relevo */ }
         await new Promise((k) => setTimeout(k, wait * (.7 + Math.random() * .6)));
       }
     };
     for (const u of RELAYS) dial(u);
   }
   #cast(m) { for (const h of this.hubs) h.publish(PLAZA, { i: this.me, ...m }); }
-  #hello() { const p = this.players[0]; this.said = performance.now(); this.#cast({ n: p.name, c: p.car }); }
+  // Cada piloto deja su fila guardada en el relevo: el ranking se ve aunque no haya nadie conectado
+  sign() { const r = this.on.row(); if (this.city && r[2] + r[3]) for (const h of this.hubs) h.publish(`${TABLE}/${r[0]}`, { row: r }, true); }
+  // Trae la tabla sin entrar a la ciudad
+  async peek() { await Promise.all(RELAYS.map(async (u) => { try { const r = await relay(u, `${TABLE}/+`, { topic: `${TABLE}-x`, msg: 0 }, (m) => m?.row && this.on.rows([m.row]), () => {}); await new Promise((k) => setTimeout(k, 2500)); r.close(); } catch { /* sin este relevo */ } })); }
+  #hello() { const p = this.players[0], r = this.on.row(); this.said = performance.now(); this.#cast({ n: p.name, c: p.car, r: [r[0], r[2], r[3]] }); }
   #heard(m) {
+    if (m?.row) { this.on.rows([m.row]); return; }
     const id = m?.i; if (typeof id !== 'string' || !okId(id) || id === this.me) return; const p = this.players.find((q) => q.id === id), now = performance.now();
     if (m.bye) { if (p) this.#left(id); return; }
     if (m.c !== undefined) {
-      const name = cleanName(m.n), car = okCar(m.c); if (p && p.name === name && p.car === car) { this.remotes.get(id).seen = now; return; } if (!p && this.players.length > CROWD) return;
-      if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car }); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
+      const name = cleanName(m.n), car = okCar(m.c); if (Array.isArray(m.r) && (p || this.players.length <= CROWD)) { this.on.rows([[m.r[0], name, m.r[1], m.r[2]]]); if (p) p.pid = m.r[0]; } if (p && p.name === name && p.car === car) { this.remotes.get(id).seen = now; return; } if (!p && this.players.length > CROWD) return;
+      if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car, pid: Array.isArray(m.r) ? m.r[0] : null }); this.on.met(id); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
     }
     if (m.to !== undefined) { if (m.to === this.me && p) this.on.direct(id, m.k); return; }
     if (m.w) { if (p && typeof m.w === 'object') this.on.news(id, m.w); return; }

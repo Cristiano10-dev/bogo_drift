@@ -21,7 +21,7 @@
 <main id="menu">
   <header>
     <h1 class="logo">Bogo Drift</h1>
-    <button id="credits" class="link">Créditos</button>
+    <nav><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
   </header>
   <section class="car" aria-label="Auto">
     <h2 id="carName"></h2>
@@ -64,8 +64,9 @@
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
-<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
+<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="rankBtn2">Ranking</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
 <dialog id="mapBox"><div class="top"><h2>Mapa de Bogo</h2><button id="mapClear">Quitar ruta</button><button class="close">Cerrar</button></div><div class="mapa"><canvas id="bigMap" aria-label="Mapa de la ciudad. También puedes elegir el lugar en la lista."></canvas><div><p id="mapNote" role="status"></p><ul id="places"></ul></div></div></dialog>
+<dialog id="rankBox"><h2>Ranking de duelos</h2><p id="rankMine"></p><table><thead><tr><th scope="col">Puesto</th><th scope="col">Piloto</th><th scope="col">Ganados</th><th scope="col">Perdidos</th></tr></thead><tbody id="rankRows"></tbody></table><p id="rankNote" class="fine" role="status"></p><div class="row"><button class="main" id="rankClose">Cerrar</button></div></dialog>
 <dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
 <dialog id="carBox" class="wide"><div class="top"><h2>Elige tu auto</h2><button class="close">Cerrar</button></div><div id="cars"></div></dialog>
 <dialog id="trackBox" class="wide"><div class="top"><h2>Elige la pista</h2><button class="close">Cerrar</button></div><fieldset id="tracks"></fieldset></dialog>
@@ -80,7 +81,7 @@
     <button type="button" id="create" class="main">Crear sala</button>
     <label for="pCode">¿Te pasaron un código?</label><div class="code"><input id="pCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button id="join">Entrar</button></div>
   </form>
-  <p id="onlineMsg" role="status"></p><p class="fine">Para jugar solo con conocidos. En Bogo, en cambio, cualquiera puede ver tu nombre y tu auto. Hasta 4 jugadores. La conexión es directa entre ustedes, así que los demás equipos de la sala pueden ver tu dirección IP: juega con gente conocida.</p>
+  <p id="onlineMsg" role="status"></p><p class="fine">Para jugar solo con conocidos. En Bogo, en cambio, cualquiera puede ver tu nombre, tu auto y tu puesto en el ranking. Hasta 4 jugadores. La conexión es directa entre ustedes, así que los demás equipos de la sala pueden ver tu dirección IP: juega con gente conocida.</p>
   <div class="row"><button id="onlineClose">Cerrar</button></div></dialog>
 <dialog id="creditsBox"><h2>Créditos</h2><p>Los modelos 3D son de sus autores en Sketchfab y se optimizaron para la web. Los que dicen NC no permiten uso comercial.</p><ul id="creditList"></ul><div class="row"><button class="main" id="creditsClose">Cerrar</button></div></dialog>
 <script type="module" src="./src/main.js"></script>
