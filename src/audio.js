@@ -2,7 +2,8 @@
 export class Sound {
   constructor() { this.muted = false; }
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume(); return; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* iPhone: suena aunque esté en silencio */ }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), out = this.out = c.createGain(), comp = c.createDynamicsCompressor(); out.gain.value = this.muted ? 0 : .55; out.connect(comp).connect(c.destination);
     const nb = this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -49,7 +50,7 @@ export class Sound {
   // Música de escena: piano y colchón de cuerdas en la menor; en tensión, un pulso grave
   music(mood) {
     clearInterval(this.mt); if (this.mg) { const g = this.mg; g.gain.cancelScheduledValues(this.ctx.currentTime); g.gain.setTargetAtTime(0, this.ctx.currentTime, .7); setTimeout(() => g.disconnect(), 4500); this.mg = null; } if (!mood || !this.ctx) return;
-    const c = this.ctx, G = this.mg = c.createGain(); G.gain.value = 1; G.connect(this.out); const hz = (n) => 220 * 2 ** (n / 12), T = mood === 'tension' ? 3.4 : mood === 'victoria' ? 2.8 : 4.2, H = { triste: [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]], tension: [[0, 3, 7, 10], [0, 3, 8, 12], [-2, 2, 5, 8], [-5, -1, 2, 7]], victoria: [[3, 7, 10, 15], [-2, 2, 5, 10], [0, 3, 7, 12], [-4, 0, 3, 8]] }[mood]; let n = 0, at = c.currentTime + .1;
+    const c = this.ctx, G = this.mg = c.createGain(), V = c.createGain(); G.gain.value = 1; V.gain.value = 2.3; G.connect(V).connect(this.out); const hz = (n) => 220 * 2 ** (n / 12), T = mood === 'tension' ? 3.4 : mood === 'victoria' ? 2.8 : 4.2, H = { triste: [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]], tension: [[0, 3, 7, 10], [0, 3, 8, 12], [-2, 2, 5, 8], [-5, -1, 2, 7]], victoria: [[3, 7, 10, 15], [-2, 2, 5, 10], [0, 3, 7, 12], [-4, 0, 3, 8]] }[mood]; let n = 0, at = c.currentTime + .1;
     const note = (f, t, d, v, type, cut, atk) => { const o = c.createOscillator(), g = c.createGain(), l = c.createBiquadFilter(); o.type = type; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = cut; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.exponentialRampToValueAtTime(.0006, t + d); o.connect(l).connect(g).connect(G); o.start(t); o.stop(t + d + .05); };
     const bar = () => { while (at < c.currentTime + 5) { const h = H[n % 4]; for (const k of h.slice(0, 3)) for (const e of [-.05, .05]) note(hz(k + e), at, T * 1.35, .042, 'sawtooth', mood === 'tension' ? 420 : 700, T * .4); note(hz(h[0] - 12), at, T * 1.2, .16, 'sine', 400, .3);
       if (mood === 'tension') for (let i = 0; i < 8; i++) note(hz(h[0] - 24), at + i * T / 8, .3, i % 4 ? .1 : .2, 'triangle', 300, .01); else { const P = n % 2 ? [3, 1, 2, 0, 1, 2] : [0, 1, 2, 3, 2, 1]; P.forEach((p, i) => { if (Math.random() < .14 && i) return; const f = hz(h[p] + 12), t = at + i * T / 6 + Math.random() * .03; note(f, t, 2.6, .13, 'triangle', 2400, .008); note(f * 2, t, 1.2, .03, 'sine', 5000, .005); }); } at += T; n++; } }; bar(); this.mt = setInterval(bar, 1000);

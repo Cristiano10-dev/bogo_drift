@@ -32,6 +32,8 @@ const story = new Story(store), tale = () => mode.id === 'story', carOf = (id) =
 let items = null;
 const lite = matchMedia('(pointer:coarse)').matches;
 const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), sound = new Sound(), score = new DriftScore();
+// Los celulares sólo dejan sonar lo que nace en un toque: el audio se abre en el primero y se retoma si el sistema lo pausó
+for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (sound.ctx?.state !== 'running') sound.start(); }, true);
 let vozOn = store.get('voz', true) !== false; const sub = (who, text) => { $('subWho').textContent = who; $('subText').textContent = text; $('escena').classList.toggle('on', !!text); }, scenes = new Scenes({ world, crowd, sound, ui: sub, voice: () => vozOn }), radio = new Radio(sound, sub, () => vozOn);
 parked.load().catch((e) => console.error('estacionados', e)); const cast = crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
 // Si la calidad se eligió a mano se respeta; si el equipo no alcanza, se avisa una vez
