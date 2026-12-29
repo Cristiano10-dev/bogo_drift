@@ -20,7 +20,7 @@ export class Progress {
 
 // Piloto automático: apunta por delante, frena antes de las curvas y las toma de costado
 export class Bot {
-  constructor(spec, map, skill, laps, name) { this.car = new Car(spec, map); this.map = map; this.skill = skill; this.prog = new Progress(map, laps); this.name = name; this.n = 0; this.cmd = { steer: 0, throttle: 0, brake: 0, hand: 0 }; this.finish = 0; this.stuck = 0; this.side = 0; }
+  constructor(spec, map, skill, laps, name, pace = 31) { this.pace = pace; this.car = new Car(spec, map); this.map = map; this.skill = skill; this.prog = new Progress(map, laps); this.name = name; this.n = 0; this.cmd = { steer: 0, throttle: 0, brake: 0, hand: 0 }; this.finish = 0; this.stuck = 0; this.side = 0; }
   place(p, side) { this.car.reset(p.x, p.z, p.yaw); this.prog.reset(p.x, p.z); this.side = side; this.finish = 0; }
   step(go, time, lead) {
     const c = this.car;
@@ -30,7 +30,7 @@ export class Bot {
   #drive(lead) {
     const c = this.car, L = this.map.line, n = L.length, i = this.prog.i, dir = c.speed > 3 ? Math.atan2(c.vx, c.vz) : c.yaw;
     const to = (m) => { const p = L[(i + Math.round(m / 2)) % n], q = L[(i + Math.round(m / 2) + 1) % n], y = Math.atan2(q[0] - p[0], q[1] - p[1]); return wrap(Math.atan2(p[0] + Math.cos(y) * this.side - c.x, p[1] - Math.sin(y) * this.side - c.z) - dir); };
-    const e = to(7 + c.speed * .62), b = Math.max(Math.abs(to(12 + c.speed * 1.3)), Math.abs(to(16 + c.speed * 2)) * .72), push = this.skill * (1 + clamp(lead * .0011, -.09, .12)), v = (31 - 21.5 * Math.min(1, b / 1.05)) * push;
+    const e = to(7 + c.speed * .62), b = Math.max(Math.abs(to(12 + c.speed * 1.3)), Math.abs(to(16 + c.speed * 2)) * .72), push = this.skill * (1 + clamp(lead * .0011, -.09, .12)), v = (this.pace - (this.pace - 9.5) * Math.min(1, b / 1.05)) * push;
     if (c.speed < 1.5) this.stuck++; else this.stuck = 0;
     if (this.stuck > 90) { const p = L[i], q = L[(i + 1) % n]; c.reset(p[0], p[1], Math.atan2(q[0] - p[0], q[1] - p[1])); this.stuck = 0; }
     this.cmd = { steer: clamp(e * 3.2, -1, 1), throttle: this.finish ? .25 : c.speed < v ? 1 : .3, brake: c.speed > v + 3.5 ? .7 : 0, hand: b > .5 && Math.abs(c.beta) < .2 && c.speed > 12 && c.speed < v + 2 ? 1 : 0 };
