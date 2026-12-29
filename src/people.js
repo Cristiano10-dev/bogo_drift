@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { REST } from './ragdoll.js';
 
-export const FRAMES = 32, CLIPS = ['quieta', 'cruzada', 'celular', 'aplaude', 'brinca', 'punio', 'camina'], BODIES = 12; // las últimas filas son para cuerpos con física
+export const FRAMES = 32, CLIPS = ['quieta', 'cruzada', 'celular', 'aplaude', 'brinca', 'punio', 'camina', 'habla', 'triste'], BODIES = 12; // las últimas filas son para cuerpos con física
 const SIZE = .92, V = (a) => new THREE.Vector3(...a), PAR = [-1, 0, 1, 2, 3, 2, 5, 6, 2, 8, 9, 0, 11, 12, 0, 14, 15];
 let bind, off, dir;
 const q0 = new THREE.Quaternion(), qi = new THREE.Quaternion(), basis = new THREE.Matrix4(), t = new THREE.Vector3(), t2 = new THREE.Vector3();
@@ -27,6 +27,8 @@ const TAU = Math.PI * 2, S = Math.sin, CLIP = {
   aplaude: (X, u) => { const c = .035 + .12 * Math.abs(S(u * TAU * 2)); sway(X, S(u * TAU) * .025, Math.abs(S(u * TAU * 2)) * .012); arm(X, 1, [.27, 1.08, .12], [c, 1.24, .34]); arm(X, -1, [-.27, 1.08, .12], [-c, 1.24, .34]); },
   brinca: (X, u) => { const j = Math.max(0, S(u * TAU * 2)) * .17, c = Math.max(0, -S(u * TAU * 2)) * .09, w = S(u * TAU * 2 + 1) * .09; for (const p of X) p[1] += j; for (let i = 0; i < 11; i++) X[i][1] -= c; for (const i of [11, 12]) { X[i][2] += c * 1.5 + .03; } arm(X, 1, [.36 + w * .4, 1.6 + j - c, .05], [.33 + w, 1.86 + j - c, .08]); arm(X, -1, [-.36 + w * .4, 1.6 + j - c, .05], [-.33 + w, 1.86 + j - c, .08]); },
   punio: (X, u) => { const k = .5 + .5 * S(u * TAU * 2); sway(X, S(u * TAU) * .03, k * .02); arm(X, -1, [-.33, 1.36 + k * .2, .12], [-.27, 1.58 + k * .28, .2]); arm(X, 1, [.29, 1.1, .02], [.2, .98, .2]); },
+  habla: (X, u) => { const a = S(u * TAU), b = S(u * TAU * 2 + 1), w = a * .02; sway(X, w, b * .006); X[0][2] += .012 + b * .014; X[0][0] += a * .018; arm(X, 1, [.29 + w, 1.1, .1], [.2 + a * .05, 1.16 + b * .09, .33]); arm(X, -1, [-.29 + w, 1.08, .04], [-.24 - b * .04, .98 + Math.max(0, a) * .16, .26]); },
+  triste: (X, u) => { const a = S(u * TAU), w = a * .012; sway(X, w, a * .004); X[0][2] += .075 + a * .01; X[0][1] -= .022; arm(X, 1, [.25 + w, 1.05, .03], [.05 + w, .93, .24]); arm(X, -1, [-.25 + w, 1.05, .03], [-.03 + w, .91, .25]); },
   camina: (X, u) => { for (const [m, k, f, h, e] of [[-1, 11, 13, 7, 5], [1, 12, 14, 8, 6]]) { const a = S(u * TAU + (m > 0 ? Math.PI : 0)); X[f][2] = a * .27; X[f][1] = .07 + Math.max(0, Math.cos(u * TAU + (m > 0 ? Math.PI : 0))) * .11; X[k][2] = a * .13 + .06; X[h][2] = -a * .2 + .06; X[e][2] = -a * .08 - .02; } },
 };
 const sway = (X, w, y) => { for (let i = 0; i < 11; i++) { const k = Math.min(1, REST[i][1] / 1.3); X[i][0] += w * k; X[i][1] += y * k; } }, arm = (X, m, e, h) => { X[m > 0 ? 6 : 5] = e; X[m > 0 ? 8 : 7] = h; };

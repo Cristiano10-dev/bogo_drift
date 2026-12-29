@@ -18,6 +18,7 @@ import { Pickups } from './pickups.js';
 import { Nav, along, point } from './nav.js';
 import { CityChart } from './chart.js';
 import { Ranking } from './ranking.js';
+import { Scenes, Radio, before, after } from './scenes.js';
 import { Story, RACES, CHAPTERS, CLASSES, CREW, START, END, info, inClass, money } from './story.js';
 import { Cine } from './cine.js';
 import { Net, cleanCode, cleanName } from './net.js';
@@ -31,7 +32,8 @@ const story = new Story(store), tale = () => mode.id === 'story', carOf = (id) =
 let items = null;
 const lite = matchMedia('(pointer:coarse)').matches;
 const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), sound = new Sound(), score = new DriftScore();
-parked.load().catch((e) => console.error('estacionados', e)); crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
+let vozOn = store.get('voz', true) !== false; const sub = (who, text) => { $('subWho').textContent = who; $('subText').textContent = text; $('escena').classList.toggle('on', !!text); }, scenes = new Scenes({ world, crowd, sound, ui: sub, voice: () => vozOn }), radio = new Radio(sound, sub, () => vozOn);
+parked.load().catch((e) => console.error('estacionados', e)); const cast = crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
 // Si la calidad se eligió a mano se respeta; si el equipo no alcanza, se avisa una vez
 world.fixed = store.get('gfx', null) !== null; world.onSlow = () => news('Tu equipo va justo. Puedes bajar Gráficos en Ayuda de drift', 'bad');
 // El modo libre es la ciudad: siempre se empieza ahí, con un auto al azar. Las demás pistas quedan para 90 seg, carrera y salas privadas
@@ -128,12 +130,17 @@ function openStory() {
   $('chapters').innerHTML = CHAPTERS.map((c, k) => `<section class="${k > story.level ? 'cerrado' : ''}"><h3>${k + 1}. ${c.name}<small>Autos hasta clase ${CLASSES[k]}</small></h3><ol>${RACES.filter((r) => r.ch === k).map((r) => `<li><button type="button" data-n="${r.n}" class="${story.won(r) ? 'ganada' : ''}${r === story.at ? ' on' : ''}" ${story.open(r) ? '' : 'disabled'}><span>${r.title}<small>${TRACKS.find((t) => t.id === r.track).name}</small></span><b>${story.won(r) ? `Ganada. Repetir: ${money(story.prize(r))}` : story.open(r) ? money(r.prize) : 'Cerrada'}</b></button></li>`).join('')}</ol></section>`).join(''); $('storyBox').showModal(); $('chapters').querySelector('.on')?.scrollIntoView({ block: 'center' });
 }
 $('chapters').onclick = (e) => { const b = e.target.closest('button'); if (!b || !story.select(RACES[+b.dataset.n])) return; $('storyBox').close(); goTo(); roomUi(); };
-$('storyReset').onclick = () => { const b = $('storyReset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Se borran tu plata y tus autos. Toca otra vez para confirmar'; return; } story.restart(); $('storyBox').close(); if (track.id === story.at.track) pickCar(carOf(story.car)); goTo(); roomUi(); };
-function startTale() {
-  const r = story.at; if (!story.fits(CARS[carIdx].id)) { openCars(); return; } if (story.won(r)) { go({ left: 0, hold: 0 }); return; }
-  $('talkWho').textContent = r.who; $('talkText').textContent = r.text; $('talkInfo').innerHTML = [['Pista', `${track.name}, ${r.laps === 1 ? '1 vuelta' : `${r.laps} vueltas`}`], ['Premio si ganas', money(r.prize)], ['Rivales', r.boss ? `${CHAPTERS[r.ch].boss} y dos más` : 'Tres pilotos'], ['Tu auto', CARS[carIdx].name]].map(([a, v]) => `<dt>${a}</dt><dd>${v}</dd>`).join(''); $('talk').showModal();
+$('storyReset').onclick = () => { const b = $('storyReset'); if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Se borran tu plata y tus autos. Toca otra vez para confirmar'; return; } story.restart(); seen.clear(); store.set('historia-vistas', []); $('storyBox').close(); if (track.id === story.at.track) pickCar(carOf(story.car)); goTo(); roomUi(); };
+// La escena sale la primera vez; al repetir la carrera se va directo a la parrilla
+const seen = new Set(store.get('historia-vistas', [])), spotNow = () => ({ x: car.x, z: car.z, yaw: car.yaw }), rivalOf = (r) => r.boss ? r.cars[0] : null;
+async function act(key, L, o = {}) { if (!L || scenes.on) return; document.activeElement?.blur(); await Promise.race([cast, new Promise((k) => setTimeout(k, 5000))]); await scenes.play(L, { at: spotNow(), map, ...o }); camPos = null; seen.add(key); store.set('historia-vistas', [...seen]); }
+async function startTale() {
+  const r = story.at; if (!story.fits(CARS[carIdx].id)) { openCars(); return; } if (scenes.on) return; radio.warm(); if (!story.won(r) && !seen.has(r.id)) await act(r.id, before(r), { rival: rivalOf(r) }); if (screen === 'menu' && tale()) go({ left: 0, hold: 0 });
 }
-$('talkGo').onclick = () => { $('talk').close(); go({ left: 0, hold: 0 }); }; $('talkNo').onclick = () => $('talk').close();
+async function leave() { // del resultado al garaje, pasando por la escena del jefe vencido
+  const r = story.at, L = jump && tale() ? after(r) : null; if (!L) { garage(); return; } $('result').close(); fin = 0; over = true; paused = false; hold = 0; bots = []; rivals.clear(); fx.clear(); stopReplay(); radio.reset(); toStart(); show('menu'); await act(r.id + 'b', L, { rival: rivalOf(r), end: r.n === RACES.length - 1 }); garage();
+}
+$('escSkip').onclick = (e) => { e.stopPropagation(); scenes.skip(); }; $('escena').onclick = () => scenes.next();
 
 // ---------- Ranking de duelos ----------
 const rank = new Ranking(store, cleanName);
@@ -260,11 +267,11 @@ function go(m) {
   if (m.at && m.left) { const w = (performance.now() - m.at) / 1000, late = Math.max(0, w - m.hold); m = { hold: Math.max(0, m.hold - w), left: Math.max(1, m.left - late) }; } // descuenta lo que tardó la carga
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   raceOn = true; hold = m.hold; endAt = net.active && mode.secs ? performance.now() + (m.left + m.hold) * 1000 : 0; if (mode.laps && !net.active) hold = 3; raceT = fin = 0; raceAt = net.active ? performance.now() + hold * 1000 : 0; for (const r of net.remotes.values()) { r.prog = r.seen = null; r.fin = 0; }
-  makeBots();
+  makeBots(); radio.reset();
   sound.start(); document.activeElement?.blur(); score.reset(); way.set(null); items?.reset(); fx.clear(); toStart(); clock = m.left; over = false; paused = false; hintT = 9; hud.reset(); show('play');
   $('hint').textContent = track.city ? `${document.body.classList.contains('touch') ? 'Toca el minimapa' : 'Pulsa M'} para abrir el mapa y elegir a dónde ir. Recoge ítems y acércate a otro piloto para retarlo.` : document.body.classList.contains('touch') ? 'Mantén Gas y dobla. Un toque a Mano suelta la cola; sigue doblando para sostener el drift.' : 'Acelera con ↑ o W y dobla con ← →. Un toque a Espacio suelta la cola; sigue doblando para sostener el drift.';
 }
-function garage() { if (score.active) bank(score.finish('fin')); over = true; $('pause').close(); $('result').close(); paused = false; hold = 0; bots = []; rivals.clear(); toStart(); fx.clear(); stopReplay(); if (track.city) { duel.quit(); duel.clear(); $('news').replaceChildren(); net.leave(); rivals.clear(); pickCar(cityCar()); if (track.link) { track = CITIES.find((c) => c.id === map.portals[trip.from ?? 0].to); loadTrack(); return; } } if (jump) { jump = false; story.advance(); } show('menu'); if (tale()) goTo(); else menuUi(); roomUi(); }
+function garage() { radio.reset(); if (score.active) bank(score.finish('fin')); over = true; $('pause').close(); $('result').close(); paused = false; hold = 0; bots = []; rivals.clear(); toStart(); fx.clear(); stopReplay(); if (track.city) { duel.quit(); duel.clear(); $('news').replaceChildren(); net.leave(); rivals.clear(); pickCar(cityCar()); if (track.link) { track = CITIES.find((c) => c.id === map.portals[trip.from ?? 0].to); loadTrack(); return; } } if (jump) { jump = false; story.advance(); } show('menu'); if (tale()) goTo(); else menuUi(); roomUi(); }
 function pause(p) { if (screen !== 'play' || over) return; paused = p; if (p) { input.clear(); $('pause').showModal(); } else $('pause').close(); }
 function finish() {
   bank(score.finish('fin')); over = true; paused = true; input.clear(); const b = best(), rec = score.total > (b.timed || 0); if (rec) store.set(bestKey(), { ...b, timed: score.total });
@@ -280,8 +287,8 @@ function finishRace() {
 }
 function taleEnd(pos) {
   const r = story.at, w = story.finish(r, pos, score.total), S = [['Mejor vuelta', clockText(prog.bestLap)], ['Puntos de drift', fmt(score.total)]]; $('rTotal').textContent = w.won ? `+${money(w.prize + w.bonus)}` : clockText(fin); if (w.won) S.unshift(['Premio', money(w.prize)], ['Bono por derrapar', money(w.bonus)], ['Tiempo', clockText(fin)]); S.push(['Tu saldo', money(story.money)]); $('rStats').innerHTML = S.map(([a, v]) => `<dt>${a}</dt><dd>${v}</dd>`).join('');
-  $('rTale').textContent = w.end ? END : w.chapter ? `Le ganaste a ${CHAPTERS[r.ch].boss}. Se abrió la clase ${CLASSES[r.ch + 1]}: ya puedes comprar esos autos.` : w.won ? 'Plata en el bolsillo. Pasa por el concesionario cuando quieras.' : `Sólo gana plata el primero. ${r.boss ? `${CHAPTERS[r.ch].boss} te espera para la revancha.` : 'Inténtalo otra vez, o repite una carrera ganada para ahorrar.'}`;
-  board(); jump = !!w.first; $('again').hidden = !!w.first; $('exit2').className = w.first ? 'main' : ''; $('exit2').textContent = w.first && !w.end ? 'Seguir la historia' : 'Volver al garaje'; $('result').querySelector('h2').textContent = w.end ? 'Eres la leyenda' : w.chapter ? 'Capítulo ganado' : w.won ? 'Ganaste la carrera' : `Llegaste en el puesto ${pos}`; if (w.won) { joyT = 2.6; sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .1); } $('result').showModal();
+  $('rTale').textContent = w.end ? END : w.chapter ? `Le ganaste a ${CHAPTERS[r.ch].boss}. Se abrió la clase ${CLASSES[r.ch + 1]} en el concesionario, y tiene algo que contarte.` : w.won ? 'Plata en el bolsillo. Pasa por el concesionario cuando quieras.' : `Sólo gana plata el primero. ${r.boss ? `${CHAPTERS[r.ch].boss} te espera para la revancha.` : 'Inténtalo otra vez, o repite una carrera ganada para ahorrar.'}`;
+  radio.last = -99; radio.say(w.won ? 'gana' : 'pierde', performance.now() / 1000, 0); board(); jump = !!w.first; $('again').hidden = !!w.first; $('exit2').className = w.first ? 'main' : ''; $('exit2').textContent = w.first && !w.end ? 'Seguir la historia' : 'Volver al garaje'; $('result').querySelector('h2').textContent = w.end ? 'Eres la leyenda' : w.chapter ? 'Capítulo ganado' : w.won ? 'Ganaste la carrera' : `Llegaste en el puesto ${pos}`; if (w.won) { joyT = 2.6; sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .1); } $('result').showModal();
 }
 const standings = () => [{ id: net.me ?? 'me', name: net.active ? net.players[net.slot]?.name ?? 'Tú' : 'Tú', me: true, fin, prog }, ...bots.map((b) => ({ id: b.id, name: b.name, fin: b.finish, prog: b.prog })), ...[...net.remotes.values()].map((r) => ({ id: r.id, name: r.name, fin: r.fin, prog: r.prog }))].sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9) || (b.prog?.dist ?? -1e9) - (a.prog?.dist ?? -1e9));
 
@@ -301,15 +308,16 @@ trio('assist', 'aid', AIDS, aid, (v) => { aid = v; store.set('aid', v); }); trio
 $('sliders').innerHTML = PARTS.map(([k, n, d]) => `<label for="s-${k}">${n}<span id="v-${k}"></span><small>${d}</small><input type="range" id="s-${k}" min="0" max="100" step="5"></label>`).join('');
 $('sliders').oninput = (e) => { custom = { ...custom, [e.target.id.slice(2)]: e.target.value / 100 }; store.set('custom', custom); setupUi(); };
 const ambNow = () => tale() ? story.at.amb : track.amb ? store.get('amb-' + track.id, track.amb) : amb;
-world.ambience = ambNow(); setupUi(); trio('repSet', 'rep', [{ id: 'si', name: 'Sí' }, { id: 'no', name: 'No' }], repOn ? 'si' : 'no', (v) => { repOn = v === 'si'; store.set('rep', repOn); }); trio('gfx', 'gfxq', [{ id: '2', name: 'Alta' }, { id: '1', name: 'Media' }, { id: '0', name: 'Básica' }], String(quality), (v) => { store.set('gfx', +v); $('gfxNote').hidden = +v === quality; }); document.querySelectorAll('.setup').forEach((b) => { b.onclick = () => $('setup').showModal(); }); $('setupClose').onclick = () => { $('setup').close(); if (store.get('gfx', quality) !== quality) location.reload(); };
+world.ambience = ambNow(); setupUi(); trio('repSet', 'rep', [{ id: 'si', name: 'Sí' }, { id: 'no', name: 'No' }], repOn ? 'si' : 'no', (v) => { repOn = v === 'si'; store.set('rep', repOn); }); trio('vozSet', 'voz', [{ id: 'si', name: 'Sí' }, { id: 'no', name: 'No' }], vozOn ? 'si' : 'no', (v) => { vozOn = v === 'si'; store.set('voz', vozOn); }); trio('gfx', 'gfxq', [{ id: '2', name: 'Alta' }, { id: '1', name: 'Media' }, { id: '0', name: 'Básica' }], String(quality), (v) => { store.set('gfx', +v); $('gfxNote').hidden = +v === quality; }); document.querySelectorAll('.setup').forEach((b) => { b.onclick = () => $('setup').showModal(); }); $('setupClose').onclick = () => { $('setup').close(); if (store.get('gfx', quality) !== quality) location.reload(); };
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); const again = () => { if (net.city) { go({ left: 0, hold: 0 }); return; } if (net.active && !net.host) return; if (net.active) net.start(mode.secs); else go({ left: mode.secs ?? 0, hold: 0 }); };
-$('restart').onclick = again; $('exit').onclick = $('exit2').onclick = garage; $('again').onclick = again;
+$('restart').onclick = again; $('exit').onclick = garage; $('exit2').onclick = leave; $('again').onclick = again;
 $('mute').onclick = () => { sound.mute(!sound.muted); $('mute').textContent = sound.muted ? 'Activar sonido' : 'Silenciar'; };
 $('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara (la última es de cine)'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['T', 'Ver el ranking de duelos'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
 $('credits').onclick = () => $('creditsBox').showModal(); $('creditsClose').onclick = () => $('creditsBox').close();
 $('creditList').innerHTML = [...CARS, ...TRACKS].filter((c) => !c.own).map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a><br>${c.author}, ${c.license}</li>`).join('');
 addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); sound.update(car, false); } });
 const input = new Input((code, e) => {
+  if (scenes.on) { if (code === 'Escape') scenes.skip(); else if (code === 'Space' || code === 'Enter') { e?.preventDefault(); scenes.next(); } return; }
   if (screen === 'menu') { if (code === 'ArrowLeft' && !['radio', 'text'].includes(document.activeElement?.type)) step(-1); if (code === 'ArrowRight' && !['radio', 'text'].includes(document.activeElement?.type)) step(1); if (code === 'Enter' && document.activeElement === document.body) $('go').click(); return; }
   if (code === 'Escape' || code === 'KeyP') { e?.preventDefault(); pause(!paused); } // sin preventDefault, la misma pulsación cierra el diálogo
   if (paused) return;
@@ -405,6 +413,7 @@ const bank = (ev) => {
   const li = document.createElement('li'), why = ev.reason === 'choque' ? 'Choque' : ev.reason === 'trompo' ? 'Trompo' : ev.grade;
   if (ev.reason !== 'fin') li.className = 'bad'; li.innerHTML = `<b>+${fmt(ev.points)}</b><span>${why}, ${ev.time.toFixed(1)} s, ${Math.round(ev.maxAngle)}° máx.</span>`;
   $('log').replaceChildren(li); setTimeout(() => li.remove(), 2100); hud.bump = .5; sound.bank(ev.points);
+  if (ev.points >= 4000 && tale() && ev.reason === 'fin' && !fin) radio.say('drift', performance.now() / 1000);
   if (ev.points >= 2500) joyT = Math.max(joyT, 2.4); if (ev.reason === 'fin' && ev.points >= 8000) wantReplay('drift', Math.min(6.5, ev.time + 1.4), 2.4, .5, `${gradeOf(ev.points)}: ${fmt(ev.points)} puntos`);
   const b = best(); if (ev.points > b.drift) store.set(bestKey(), { ...b, drift: ev.points });
 };
@@ -534,6 +543,7 @@ function tick(dt) {
     }
     const rx = car.x - Math.sin(car.yaw) * 1.7, rz = car.z - Math.cos(car.yaw) * 1.7;
     if (car.hit > 9) { joyT = 2.6; wantReplay('choque', 4.6, 1.3, .2, '¡Qué estrellón!'); }
+    if (car.hit > 6 && tale()) radio.say('golpe', performance.now() / 1000);
     if (car.hit > 3) air.burst(car.x + car.vx * .03 + Math.sin(car.yaw) * 1.4, (car.y ?? 0) + .35, car.z + car.vz * .03 + Math.cos(car.yaw) * 1.4, car.vx, car.vz, car.hit);
     if (car.hit > 2) { sound.crash(car.hit); shake = Math.min(1, .3 + car.hit * .07); }
     if (items) {
@@ -558,7 +568,8 @@ function frame(now) {
   if (map.deep) { joyT = Math.max(0, joyT - dt); const joy = joyT > 0 ? 1 : score.active ? Math.min(.85, score.points / 5000) : 0, near = crowd.update(dt, world, [E, ...[...net.remotes.values()].map((r) => r.pos).filter(Boolean)], joy); sound.crowd(live ? Math.min(1, near / 60) * (.12 + joy) : 0); } else sound.crowd(0);
   if (shot?.done) stopReplay();
   if (live || screen === 'play' && net.active) { fx.update(rt, world.renderer.domElement.height); hud.update(dt); world.adapt(ms); }
-  pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (!paused || net.active) camera(Q, dt, E); rivals.tags(); parked.update(dt, world.camera, world.track?.cull); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
+  pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (scenes.on) scenes.frame(dt); else if (!paused || net.active) camera(Q, dt, E);
+  if (tale() && live && !fin) { const T = now / 1000; if (hold <= 0 && !radio.at.salida) radio.say('salida', T); radio.update(T, standings().findIndex((q) => q.me) + 1, prog.lap, laps()); } else if (radio.off && now / 1000 > radio.off) { radio.off = 0; sub('', ''); } rivals.tags(); parked.update(dt, world.camera, world.track?.cull); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
 }
-window.bogo = { crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
+window.bogo = { scenes, radio, story, crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
 carIdx = cityCar(); setCam([0, 1, 2, 3].includes(store.get('cam')) ? store.get('cam') : 0); requestAnimationFrame(frame); loadTrack();

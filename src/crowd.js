@@ -27,7 +27,7 @@ export function people(map) {
   }
   return out;
 }
-const TINT = ['#c8332c', '#e9e4d8', '#2a5fb8', '#e0a62a', '#2b2f36', '#2f8f5d', '#d9708f', '#6b4db0', '#d8702a', '#4f9fbe', '#8d949c', '#7a5a3c'].map((c) => new THREE.Color(c)), NEARD = [20, 62], SPEED = [.24, .22, .25, 1.05, 1.1, .95];
+const TINT = ['#c8332c', '#e9e4d8', '#2a5fb8', '#e0a62a', '#2b2f36', '#2f8f5d', '#d9708f', '#6b4db0', '#d8702a', '#4f9fbe', '#8d949c', '#7a5a3c'].map((c) => new THREE.Color(c)), NEARD = [20, 62], SPEED = [.24, .22, .25, 1.05, 1.1, .95, .9, .42, .2];
 export class Crowd {
   constructor(scene, low = false) {
     this.scene = scene; this.low = low; this.rag = new Ragdolls(low ? 4 : 10); this.cheer = 0; this.t = 0; this.next = 0; this.cells = null; this.sets = null; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
@@ -52,10 +52,17 @@ export class Crowd {
   build(map) {
     this.map = map; this.rag.clear(); this.cells = null; this.group.visible = false; if (!map?.deep) return; const L = this.all = people(map); this.cells = new Map(); for (const p of L) { p.m = Math.floor(p.s * 9973) % 12; p.calm = p.w ? p.s < .5 ? 0 : 1 : [0, 0, 1, 2, 2][Math.floor(p.s * 613) % 5]; p.joy = p.w ? 3 : [3, 4, 5, 2, 4][Math.floor(p.s * 811) % 5]; const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; this.cells.has(k) ? this.cells.get(k).push(p) : this.cells.set(k, [p]); } this.near = []; this.next = 0; this.group.visible = !!this.sets;
   }
+  // Actores de una escena: { m: modelo, clip, tint, x, y, z, yaw, t }. Con null se bajan del escenario
+  stage(L, world) {
+    if (!this.sets) return; for (const S of this.sets) for (const o of S) { o.g.instanceCount = 0; o.mesh.visible = false; } if (!L) { this.group.visible = !!this.cells; this.next = 0; return; } this.group.visible = true; this.#light(world, true);
+    L.forEach((p) => { const o = this.sets[p.m][0], i = o.g.instanceCount++, k = CLIPS.indexOf(p.clip); o.ipos.array.set([p.x, p.y, p.z, p.yaw], i * 4); o.info.array.set([1.02, k, p.t * SPEED[k], p.m], i * 4); o.tint.array.set(p.tint ? new THREE.Color(p.tint).toArray() : [-1, 0, 0], i * 3); o.ipos.needsUpdate = o.info.needsUpdate = o.tint.needsUpdate = o.mesh.visible = true; });
+  }
+  // La gente recibe la luz del lugar; en escena se suma relleno para que de noche se vean las caras
+  #light(world, set) { const U = this.u, a = world.ambience, k = set ? { day: .95, sunset: .8, night: 2.6 }[a] : 1; U.sun.value.copy(world.sunDir); U.sunC.value.copy(world.sun.color).multiplyScalar(world.sun.intensity * (set && a === 'sunset' ? .55 : 1)); U.sky.value.copy(world.hemi.color).multiplyScalar(world.hemi.intensity * .62 * k); U.gnd.value.copy(world.hemi.groundColor).multiplyScalar(world.hemi.intensity * .4 * k); if (set && a === 'night') { U.sky.value.r += .75; U.sky.value.g += .62; U.sky.value.b += .5; U.gnd.value.addScalar(.3); } U.fogC.value.copy(world.scene.fog.color); U.fog.value.set(world.scene.fog.near, world.scene.fog.far); }
   // `cars`: posiciones que obligan a apartarse; `joy`: 0 a 1
   update(dt, world, cars, joy) {
     if (!this.cells || !this.sets) return 0; this.t += dt; if (this.rag.L.some((b) => b.touched && b.life < 9)) joy = 0; // nadie celebra con gente en el suelo
-    this.cheer += (joy - this.cheer) * (1 - Math.exp(-dt * (joy > this.cheer ? 5 : .8))); const U = this.u, c = world.camera.position; U.sun.value.copy(world.sunDir); U.sunC.value.copy(world.sun.color).multiplyScalar(world.sun.intensity); U.sky.value.copy(world.hemi.color).multiplyScalar(world.hemi.intensity * .62); U.gnd.value.copy(world.hemi.groundColor).multiplyScalar(world.hemi.intensity * .4); U.fogC.value.copy(world.scene.fog.color); U.fog.value.set(world.scene.fog.near, world.scene.fog.far);
+    this.cheer += (joy - this.cheer) * (1 - Math.exp(-dt * (joy > this.cheer ? 5 : .8))); const c = world.camera.position; this.#light(world);
     if ((this.next -= dt) <= 0) { // quiénes se ven y con cuánto detalle
       this.next = .35; const a = Math.floor(c.x / CELL), b = Math.floor(c.z / CELL), r = Math.ceil(FARV / CELL), L = []; for (let i = a - r; i <= a + r; i++) for (let j = b - r; j <= b + r; j++) for (const p of this.cells.get(`${i},${j}`) ?? []) { p.d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2 + (p.y - c.y) ** 2 * 2; if (p.d < FARV * FARV || p.rag) L.push(p); } if (L.length > SHOW) { L.sort((p, q) => p.d - q.d); L.length = SHOW; } this.near = L; for (const S of this.sets) for (const o of S) o.L.length = 0;
       for (const p of L) { const l = p.rag ? 0 : p.d < NEARD[0] ** 2 ? this.low ? 1 : 0 : p.d < (this.low ? 26 : NEARD[1]) ** 2 ? 1 : 2, o = this.sets[p.m][l]; p.o = o; o.L.push(p); } }

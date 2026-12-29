@@ -39,5 +39,20 @@ export class Sound {
     if (!this.ctx) return; const c = this.ctx, n = Math.min(5, 2 + (points / 6000 | 0));
     for (let i = 0; i < n; i++) { const t = c.currentTime + i * .075, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 440 * 2 ** ([0, 4, 7, 12, 16][i] / 12); g.gain.setValueAtTime(.22, t); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g).connect(this.out); o.start(t); o.stop(t + .3); }
   }
+  // ---------- Historia: voces, radio y música ----------
+  load(url) { this.start(); this.files ??= new Map(); if (!this.files.has(url)) this.files.set(url, fetch(url).then((r) => { if (!r.ok || !/audio|octet/.test(r.headers.get('content-type') ?? 'audio')) throw new Error(url); return r.arrayBuffer(); }).then((b) => this.ctx.decodeAudioData(b)).catch((e) => { this.files.delete(url); throw e; })); return this.files.get(url); }
+  // Reproduce una frase; por radio suena apretada, con un clic de entrada. Devuelve cómo callarla
+  say(buf, radio) {
+    if (!this.ctx) return null; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; g.gain.value = radio ? 2.6 : 2; g.connect(this.out); if (radio) { this.burst(3200, .12, .07, 'highpass'); const h = c.createBiquadFilter(), l = c.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 420; l.type = 'lowpass'; l.frequency.value = 3300; s.connect(h).connect(l).connect(g); } else s.connect(g);
+    if (this.mg) this.mg.gain.setTargetAtTime(.5, c.currentTime, .2); s.onended = () => { if (this.mg) this.mg.gain.setTargetAtTime(1, c.currentTime, .6); }; s.start(); return () => { g.gain.setTargetAtTime(0, c.currentTime, .04); try { s.stop(c.currentTime + .2); } catch { /* ya terminó */ } };
+  }
+  // Música de escena: piano y colchón de cuerdas en la menor; en tensión, un pulso grave
+  music(mood) {
+    clearInterval(this.mt); if (this.mg) { const g = this.mg; g.gain.cancelScheduledValues(this.ctx.currentTime); g.gain.setTargetAtTime(0, this.ctx.currentTime, .7); setTimeout(() => g.disconnect(), 4500); this.mg = null; } if (!mood || !this.ctx) return;
+    const c = this.ctx, G = this.mg = c.createGain(); G.gain.value = 1; G.connect(this.out); const hz = (n) => 220 * 2 ** (n / 12), T = mood === 'tension' ? 3.4 : mood === 'victoria' ? 2.8 : 4.2, H = { triste: [[0, 3, 7, 12], [-4, 0, 3, 8], [3, 7, 10, 15], [-2, 2, 5, 10]], tension: [[0, 3, 7, 10], [0, 3, 8, 12], [-2, 2, 5, 8], [-5, -1, 2, 7]], victoria: [[3, 7, 10, 15], [-2, 2, 5, 10], [0, 3, 7, 12], [-4, 0, 3, 8]] }[mood]; let n = 0, at = c.currentTime + .1;
+    const note = (f, t, d, v, type, cut, atk) => { const o = c.createOscillator(), g = c.createGain(), l = c.createBiquadFilter(); o.type = type; o.frequency.value = f; l.type = 'lowpass'; l.frequency.value = cut; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.exponentialRampToValueAtTime(.0006, t + d); o.connect(l).connect(g).connect(G); o.start(t); o.stop(t + d + .05); };
+    const bar = () => { while (at < c.currentTime + 5) { const h = H[n % 4]; for (const k of h.slice(0, 3)) for (const e of [-.05, .05]) note(hz(k + e), at, T * 1.35, .042, 'sawtooth', mood === 'tension' ? 420 : 700, T * .4); note(hz(h[0] - 12), at, T * 1.2, .16, 'sine', 400, .3);
+      if (mood === 'tension') for (let i = 0; i < 8; i++) note(hz(h[0] - 24), at + i * T / 8, .3, i % 4 ? .1 : .2, 'triangle', 300, .01); else { const P = n % 2 ? [3, 1, 2, 0, 1, 2] : [0, 1, 2, 3, 2, 1]; P.forEach((p, i) => { if (Math.random() < .14 && i) return; const f = hz(h[p] + 12), t = at + i * T / 6 + Math.random() * .03; note(f, t, 2.6, .13, 'triangle', 2400, .008); note(f * 2, t, 1.2, .03, 'sine', 5000, .005); }); } at += T; n++; } }; bar(); this.mt = setInterval(bar, 1000);
+  }
   mute(m) { this.muted = m; if (this.out) this.out.gain.setTargetAtTime(m ? 0 : .55, this.ctx.currentTime, .03); }
 }

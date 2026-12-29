@@ -12,7 +12,9 @@ npm run dev
 
 ## Modo historia
 
-Se empieza con un solo auto (el Miata de Don Chucho) y sin plata. Son 5 capítulos con 3 carreras y un jefe cada uno. Sólo ganar paga: el premio más un bono de hasta el 40 % por derrapar; repetir una carrera ganada paga la mitad. Los 59 autos están clasificados de D a S según su rendimiento, y vencer al jefe de cada capítulo abre la clase siguiente en el concesionario. Reglas, premios y rivales: `src/story.js`. La partida se guarda en el navegador y no cambia los autos de los demás modos.
+Seis años después de que Nico, tu hermano, subiera al Monte Sakura y no volviera, Don Chucho te entrega su Miata. Cada jefe vencido cuenta un pedazo de esa noche. Las escenas, la cámara y la radio están en `src/scenes.js`; el guion, en `tools/voces/guion.mjs`.
+
+Se empieza con un solo auto y sin plata. Son 5 capítulos con 3 carreras y un jefe cada uno. Sólo ganar paga: el premio más un bono de hasta el 40 % por derrapar; repetir una carrera ganada paga la mitad. Los 59 autos están clasificados de D a S según su rendimiento, y vencer al jefe de cada capítulo abre la clase siguiente en el concesionario. Reglas, premios y rivales: `src/story.js`. La partida se guarda en el navegador y no cambia los autos de los demás modos.
 
 ## Controles
 

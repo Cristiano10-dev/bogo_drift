@@ -1,0 +1,345 @@
+{
+ "prologo": [
+  {
+   "who": "Chucho",
+   "t": "Seis años lleva este Miata bajo esa lona. No lo vendí. No pude.",
+   "p": "habla"
+  },
+  {
+   "who": "Chucho",
+   "t": "Era de tu hermano. De Nico. En este puerto aprendió a derrapar, de madrugada, cuando nadie miraba.",
+   "p": "habla"
+  },
+  {
+   "who": "Chucho",
+   "t": "Una noche subió al Monte Sakura a correr... y no volvió. Encontraron el casco. A él, nunca.",
+   "p": "triste"
+  },
+  {
+   "who": "Chucho",
+   "t": "Si quieres saber qué pasó, nadie te lo va a contar gratis. En la calle, las respuestas se ganan.",
+   "p": "habla"
+  },
+  {
+   "who": "Chucho",
+   "t": "Toma las llaves. Y vuelve. Tú sí vuelve.",
+   "p": "triste"
+  }
+ ],
+ "1-2": [
+  {
+   "who": "Chucho",
+   "t": "Se te vio el apellido en cada curva. Ahora la montaña: suelta la cola antes de entrar, no en la mitad.",
+   "p": "habla"
+  }
+ ],
+ "1-3": [
+  {
+   "who": "Chucho",
+   "t": "Toño anda preguntando quién maneja el carro de Nico. Que pregunte. Tú corre.",
+   "p": "habla"
+  }
+ ],
+ "2-1": [
+  {
+   "who": "Chucho",
+   "t": "Mara corre de noche, en el puerto. Dicen que nadie le gana. Dicen también que nunca sonríe.",
+   "p": "habla"
+  }
+ ],
+ "2-2": [
+  {
+   "who": "Chucho",
+   "t": "Entre las rocas no mires la pared, mira la salida. Eso se lo dije a Nico mil veces.",
+   "p": "habla"
+  }
+ ],
+ "2-3": [
+  {
+   "who": "Chucho",
+   "t": "Esta es la montaña. La misma de esa noche. Si te tiembla la mano, respira. Yo estoy aquí.",
+   "p": "cruzada"
+  }
+ ],
+ "3-1": [
+  {
+   "who": "Chucho",
+   "t": "Kenji no habla con nadie desde esa noche. Pero siempre acepta correr contra quien gana tres seguidas. Ya sabes qué toca.",
+   "p": "habla"
+  }
+ ],
+ "3-2": [
+  {
+   "who": "Chucho",
+   "t": "Anoche llamaron al taller. No dijeron nada. Sólo se oía un motor... Bueno. Concéntrate en la pista.",
+   "p": "habla"
+  }
+ ],
+ "3-3": [
+  {
+   "who": "Chucho",
+   "t": "Hay hielo en las orillas. Despacio en la entrada... y con alma en la salida.",
+   "p": "habla"
+  }
+ ],
+ "4-1": [
+  {
+   "who": "Chucho",
+   "t": "Vivo... No, no digas nada. Corre. Después hablamos.",
+   "p": "triste"
+  }
+ ],
+ "4-2": [
+  {
+   "who": "Chucho",
+   "t": "La Ingeniera prepara los carros de El Fantasma, el piloto sin cara. Si alguien sabe algo, es ella.",
+   "p": "habla"
+  }
+ ],
+ "4-3": [
+  {
+   "who": "Chucho",
+   "t": "Hay algo que debí decirte hace tiempo. Gana esta. Después... después te digo.",
+   "p": "triste"
+  }
+ ],
+ "5-1": [
+  {
+   "who": "Chucho",
+   "t": "Sí. Yo sabía. Llegó esa madrugada al taller, golpeado, temblando. Le debía plata a gente peligrosa. Si lo creían muerto, a ustedes no los tocaban.",
+   "p": "triste"
+  },
+  {
+   "who": "Chucho",
+   "t": "Me hizo jurar que no te diría. Seis años mirándote a la cara... y callando. Perdóname.",
+   "p": "triste"
+  }
+ ],
+ "5-2": [
+  {
+   "who": "Chucho",
+   "t": "No me tienes que hablar. Sólo déjame estar en el radio. Una vez más.",
+   "p": "habla"
+  }
+ ],
+ "5-3": [
+  {
+   "who": "Chucho",
+   "t": "La deuda ya está paga. Él no lo sabe. Díselo tú... cuando le ganes.",
+   "p": "habla"
+  }
+ ],
+ "final": [
+  {
+   "who": "Chucho",
+   "t": "Bueno, bueno... ¿se van a quedar ahí toda la noche? En el taller hay tinto caliente.",
+   "p": "habla"
+  },
+  {
+   "who": "Nico",
+   "t": "Frenaste tarde en la séptima. Igual que yo.",
+   "p": "habla"
+  },
+  {
+   "who": "Nico",
+   "t": "Mírate... La última vez que te vi, cabías en el asiento de atrás del Miata.",
+   "p": "habla"
+  },
+  {
+   "who": "Nico",
+   "t": "Perdóname. Corría aquí todas las noches porque era lo más cerca que podía estar de ustedes.",
+   "p": "triste"
+  }
+ ],
+ "r-salida": [
+  {
+   "who": "Chucho",
+   "t": "¡Ahora! ¡Dale, dale, dale!",
+   "p": "habla"
+  }
+ ],
+ "r-primero": [
+  {
+   "who": "Chucho",
+   "t": "¡Eso! ¡Vas adelante! ¡No mires atrás!",
+   "p": "habla"
+  }
+ ],
+ "r-pasaron": [
+  {
+   "who": "Chucho",
+   "t": "¡Te pasaron! Calma... todavía hay pista.",
+   "p": "habla"
+  }
+ ],
+ "r-drift": [
+  {
+   "who": "Chucho",
+   "t": "¡Ay, qué belleza de derrape!",
+   "p": "habla"
+  }
+ ],
+ "r-golpe": [
+  {
+   "who": "Chucho",
+   "t": "¡Cuidado con la pared!",
+   "p": "habla"
+  }
+ ],
+ "r-ultima": [
+  {
+   "who": "Chucho",
+   "t": "¡Última vuelta! ¡Con el corazón!",
+   "p": "habla"
+  }
+ ],
+ "r-gana": [
+  {
+   "who": "Chucho",
+   "t": "¡Ganaste! ¡Carajo, ganaste!",
+   "p": "habla"
+  }
+ ],
+ "r-pierde": [
+  {
+   "who": "Chucho",
+   "t": "No pasa nada. Respira. Vamos otra vez.",
+   "p": "habla"
+  }
+ ],
+ "1-4": [
+  {
+   "who": "Toño",
+   "t": "No puede ser. Otra vez ese apellido en la calle. ¿Y quién te dijo que te quedaba bien?",
+   "p": "cruzada"
+  },
+  {
+   "who": "Toño",
+   "t": "Hagamos algo. Si me ganas, te cuento lo que sé de esa noche. Si pierdes... guardas las llaves para siempre.",
+   "p": "cruzada"
+  }
+ ],
+ "1-4b": [
+  {
+   "who": "Toño",
+   "t": "Está bien... está bien. Nico me enseñó a manejar, ¿sabes? Yo era un pelado, y él me prestaba su carro.",
+   "p": "habla"
+  },
+  {
+   "who": "Toño",
+   "t": "Esa noche alguien lo esperaba en la meta. Se llama Mara. Nunca volvió a hablar de eso.",
+   "p": "habla"
+  }
+ ],
+ "2-4": [
+  {
+   "who": "Mara",
+   "t": "Cuando me dijeron tu apellido, apagué el radio. Pensé que era una broma.",
+   "p": "cruzada"
+  },
+  {
+   "who": "Mara",
+   "t": "Yo lo esperé en la meta hasta que amaneció. No me pidas cariño. Gáname... y hablamos.",
+   "p": "triste"
+  }
+ ],
+ "2-4b": [
+  {
+   "who": "Mara",
+   "t": "Manejas como él. Eso duele, ¿sabes?",
+   "p": "triste"
+  },
+  {
+   "who": "Mara",
+   "t": "Nos íbamos a casar en diciembre. Me dejó un mensaje: si algo pasa, cuida a mi familia. Y yo no fui capaz de buscarte.",
+   "p": "triste"
+  },
+  {
+   "who": "Mara",
+   "t": "Kenji corrió contra él. Fue el último que lo vio. Haz que te mire a los ojos.",
+   "p": "habla"
+  }
+ ],
+ "3-4": [
+  {
+   "who": "Kenji",
+   "t": "Seis años. Cada noche bajo esta montaña. Cada noche llego a la misma curva... y freno.",
+   "p": "cruzada"
+  },
+  {
+   "who": "Kenji",
+   "t": "Tu hermano no frenó. Muéstrame si tú tampoco.",
+   "p": "habla"
+  }
+ ],
+ "3-4b": [
+  {
+   "who": "Kenji",
+   "t": "Se salió en la séptima curva. Yo bajé corriendo, con las manos rotas de tanto agarrarme de las piedras.",
+   "p": "cruzada"
+  },
+  {
+   "who": "Kenji",
+   "t": "Encontré su carro. El casco. Pero la puerta estaba abierta... y el asiento, vacío.",
+   "p": "triste"
+  },
+  {
+   "who": "Kenji",
+   "t": "¿Entiendes lo que te digo? Nico salió caminando.",
+   "p": "habla"
+  }
+ ],
+ "4-4": [
+  {
+   "who": "La Ingeniera",
+   "t": "Analicé todas tus carreras. Frenas tarde, sueltas la cola antes, y corriges con la izquierda.",
+   "p": "cruzada"
+  },
+  {
+   "who": "La Ingeniera",
+   "t": "Sólo conozco a otra persona que maneja así. Y le construyo los carros desde hace seis años.",
+   "p": "habla"
+  }
+ ],
+ "4-4b": [
+  {
+   "who": "La Ingeniera",
+   "t": "Los números no mienten. Tienes su firma.",
+   "p": "habla"
+  },
+  {
+   "who": "La Ingeniera",
+   "t": "El Fantasma corre de noche en el Monte Sakura, contra un solo rival al año. Tres victorias más... y te toca a ti.",
+   "p": "habla"
+  },
+  {
+   "who": "La Ingeniera",
+   "t": "¿Quieres saber quién es? Pregúntale a tu mecánico. Él me paga las piezas.",
+   "p": "habla"
+  }
+ ],
+ "5-4": [
+  {
+   "who": "El Fantasma",
+   "t": "No deberías estar aquí.",
+   "p": "cruzada"
+  },
+  {
+   "who": "El Fantasma",
+   "t": "Esta montaña ya se llevó a alguien de tu familia. Devuélvete.",
+   "p": "cruzada"
+  },
+  {
+   "who": "El Fantasma",
+   "t": "¿No? No. Claro que no. Entonces corre... como te enseñé.",
+   "p": "habla"
+  }
+ ],
+ "final2": [
+  {
+   "who": "Nico",
+   "t": "Vamos a casa. Pero manejas tú.",
+   "p": "habla"
+  }
+ ]
+}

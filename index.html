@@ -64,6 +64,7 @@
 <button id="camBtn" aria-label="Cambiar cámara">Cámara</button>
 <button id="mapBtn" aria-label="Abrir el mapa de la ciudad"><span>Mapa</span></button>
 <div id="trip" role="alertdialog" aria-labelledby="tripText" hidden><p id="tripText"></p><small id="tripNote"></small><div><button id="tripYes"></button><button id="tripNo"></button></div></div>
+<div id="escena"><div id="subs" role="status"><b id="subWho"></b><p id="subText"></p></div><button id="escSkip">Saltar</button></div>
 <div id="rep" role="status"><b>Repetición</b><p id="repText"></p><small>Toca o pulsa cualquier tecla para seguir</small></div>
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
@@ -75,13 +76,13 @@
 <dialog id="carBox" class="wide"><div class="top"><h2>Elige tu auto</h2><button class="close">Cerrar</button></div><div id="cars"></div></dialog>
 <dialog id="buyBox"><h2 id="buyName"></h2><img id="buyImg" alt="" width="300" height="150"><dl id="buyStats"></dl><p id="buyNote" role="status"></p><div class="row"><button class="main" id="buyGo"></button><button id="buyNo">Volver</button></div></dialog>
 <dialog id="storyBox" class="wide"><div class="top"><h2>Historia</h2><button class="close">Cerrar</button></div><p id="storyNote"></p><div id="chapters"></div><div class="row"><button id="storyReset">Empezar de cero</button></div></dialog>
-<dialog id="talk"><p id="talkWho"></p><p id="talkText"></p><dl id="talkInfo"></dl><div class="row"><button class="main" id="talkGo">A correr</button><button id="talkNo">Ahora no</button></div></dialog>
 <dialog id="trackBox" class="wide"><div class="top"><h2>Elige la pista</h2><button class="close">Cerrar</button></div><fieldset id="tracks"></fieldset></dialog>
 <dialog id="setup"><h2>Ayuda de drift</h2>
   <div id="assist" class="trio"></div><p id="assistNote" class="note"></p>
   <div id="sliders"></div>
   <h2 id="ambH">Ambiente</h2><div id="amb" class="trio"></div>
   <h2>Gráficos</h2><div id="gfx" class="trio"></div><p id="gfxNote" class="note" hidden>El juego se recarga al cerrar para aplicar el cambio.</p>
+  <h2>Voces de la historia</h2><div id="vozSet" class="trio"></div>
   <h2>Repeticiones en Libre</h2><p class="note" style="min-height:0;margin:0 0 12px">Después de un choque fuerte o un drift de más de 8.000 puntos.</p><div id="repSet" class="trio"></div>
   <div class="row"><button class="main" id="setupClose">Listo</button></div></dialog>
 <dialog id="onlineBox"><h2>Sala privada</h2>

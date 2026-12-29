@@ -1,4 +1,5 @@
-// Modo historia: un auto prestado, cinco capítulos y un concesionario. Sólo reglas y guardado; la pantalla está en main.js.
+// Modo historia: el Miata de Nico, cinco capítulos y un concesionario. Sólo reglas y guardado; la pantalla está en main.js
+// y lo que se dice, en voces.json (sale de tools/voces/guion.mjs).
 // Aquí el garaje es propio: lo que se compra o se gana no cambia los autos de Libre, 90 seg ni Carrera.
 import { CARS } from './data.js';
 
@@ -13,43 +14,43 @@ export const inClass = (k) => [...byId.values()].filter((c) => c.cls === k).sort
 export const money = (n) => `$${Math.round(n).toLocaleString('es-CO')}`;
 
 // ---------- Capítulos: tres carreras y un jefe. `pace`: velocidad en recta (m/s) a la que ruedan los rivales ----------
-const R = (track, amb, laps, prize, cars, pace, skill, title, who, text) => ({ track, amb, laps, prize, cars, pace, skill, title, who, text });
-export const START = 'mx5', MENTOR = 'Don Chucho';
+const R = (track, amb, laps, prize, cars, pace, skill, title) => ({ track, amb, laps, prize, cars, pace, skill, title });
+export const START = 'mx5';
 export const CHAPTERS = [
-  { name: 'El taller de la 7 de Agosto', boss: 'Toño', races: [
-    R('puerto', 'day', 2, 2000, ['civic22', 'cedric', 'satsuma'], 27, .86, 'La primera vuelta', MENTOR, 'Este Miata lleva años juntando polvo en mi taller. Te lo dejo si me demuestras que sabes manejar. Hoy corren en el puerto.'),
-    R('sakura', 'sunset', 2, 2500, ['ae86', 'civic', 'datsun240k'], 27.5, .88, 'Los de la montaña', MENTOR, 'Allá arriba nadie frena por ti. Suelta la cola antes de la curva, no en la mitad.'),
-    R('uluru', 'day', 2, 3000, ['e30s', 'civic', 'ae86'], 28, .9, 'Tierra roja', MENTOR, 'Guarda la plata que ganes. Con lo que tengas al final del capítulo te alcanza para un auto de verdad.'),
-    R('cougar', 'sunset', 3, 5500, ['e30s', 'ae86', 'datsun240k'], 28.5, .92, 'El reto de Toño', 'Toño', '¿Con eso piensas correr? Mi M3 no pierde en este bosque desde hace un año. Si me ganas, te abro la puerta de la clase C.'),
+  { name: 'El Miata de Nico', boss: 'Toño', races: [
+    R('puerto', 'day', 2, 2000, ['civic22', 'cedric', 'satsuma'], 27, .86, 'La primera vuelta'),
+    R('sakura', 'sunset', 2, 2500, ['ae86', 'civic', 'datsun240k'], 27.5, .88, 'Los de la montaña'),
+    R('uluru', 'day', 2, 3000, ['e30s', 'civic', 'ae86'], 28, .9, 'Tierra roja'),
+    R('cougar', 'sunset', 3, 5500, ['e30s', 'ae86', 'datsun240k'], 28.5, .92, 'El reto de Toño'),
   ] },
-  { name: 'La noche es de los puertos', boss: 'Mara', races: [
-    R('puerto', 'night', 3, 6500, ['s14', 'eclipse', 'fc'], 29, .9, 'Luces apagadas', MENTOR, 'Ya hablan de ti en los talleres. En la clase C los autos empujan más: dosifica el gas a la salida.'),
-    R('canon', 'sunset', 1, 7500, ['e30', 'e34', 's15'], 29.5, .92, 'Entre las rocas', MENTOR, 'Es una sola vuelta, pero larga. El que se afana en la primera curva no llega a la última.'),
-    R('sakura', 'night', 3, 8500, ['e36s', 'boss302', 'chaser'], 30, .93, 'Cerezos a oscuras', MENTOR, 'Mara te está mirando desde la baranda. Quiere saber si vales la pena.'),
-    R('ciudad', 'night', 1, 17000, ['chaser', 'e36s', 'jzx100'], 30.5, .95, 'El reto de Mara', 'Mara', 'La ciudad de noche es mía. Llega primero y te presento a la gente que sí corre en serio.'),
+  { name: 'La que lo esperó', boss: 'Mara', races: [
+    R('puerto', 'night', 3, 6500, ['s14', 'eclipse', 'fc'], 29, .9, 'Luces apagadas'),
+    R('canon', 'sunset', 1, 7500, ['e30', 'e34', 's15'], 29.5, .92, 'Entre las rocas'),
+    R('sakura', 'night', 3, 8500, ['e36s', 'boss302', 'chaser'], 30, .93, 'Cerezos a oscuras'),
+    R('ciudad', 'night', 1, 17000, ['chaser', 'e36s', 'jzx100'], 30.5, .95, 'El reto de Mara'),
   ] },
-  { name: 'Nombre propio', boss: 'Kenji', races: [
-    R('bosque', 'day', 1, 18000, ['wrx', 'nsx', 'm340'], 31, .93, 'Campo abierto', MENTOR, 'Clase B. Aquí ya no te saludan, te miden. Haz que se acuerden de tu nombre.'),
-    R('uluru', 'sunset', 3, 21000, ['rx7', 'evo6', 'e92'], 31.5, .95, 'El desierto no perdona', MENTOR, 'El calor cansa las llantas y la cabeza. Si te sales, vuelve con calma.'),
-    R('nevado', 'day', 1, 24000, ['evox', 'wrx', 'supra'], 32, .96, 'Paso Nevado', MENTOR, 'En la nieve de la banquina no hay agarre. Mantente en el asfalto y vas a ganar.'),
-    R('sakura', 'sunset', 3, 45000, ['evo6', 'p930', 'rx7'], 32.5, .98, 'El reto de Kenji', 'Kenji', 'He bajado esta montaña mil veces. Muéstrame una sola curva que no haya visto.'),
+  { name: 'La séptima curva', boss: 'Kenji', races: [
+    R('bosque', 'day', 1, 18000, ['wrx', 'nsx', 'm340'], 31, .93, 'Campo abierto'),
+    R('uluru', 'sunset', 3, 21000, ['rx7', 'evo6', 'e92'], 31.5, .95, 'El desierto no perdona'),
+    R('nevado', 'day', 1, 24000, ['evox', 'wrx', 'supra'], 32, .96, 'Paso Nevado'),
+    R('sakura', 'sunset', 3, 45000, ['evo6', 'p930', 'rx7'], 32.5, .98, 'El reto de Kenji'),
   ] },
-  { name: 'Las grandes ligas', boss: 'La Ingeniera', races: [
-    R('cougar', 'day', 3, 45000, ['m4', 'camaross', 'r33'], 33, .96, 'Invitación cerrada', MENTOR, 'Nunca pensé verte aquí. Clase A: el que gana, vive de esto.'),
-    R('ciudad', 'sunset', 1, 50000, ['gt500', 'g82', 'supra_tuned'], 33.5, .97, 'Hora pico', MENTOR, 'Dicen que La Ingeniera ajusta sus autos viendo tus carreras. Que vea algo bueno.'),
-    R('canon', 'day', 1, 56000, ['r34', 'rwb', 'f22'], 34, .98, 'Pared contra pared', MENTOR, 'El cañón castiga al que mira la roca. Mira la salida.'),
-    R('bosque', 'sunset', 1, 105000, ['g80', 'r34v', 'f40'], 34.5, 1, 'El reto de La Ingeniera', 'La Ingeniera', 'Medí cada una de tus curvas. Según mis cuentas, hoy pierdes por ocho décimas.'),
+  { name: 'La misma firma', boss: 'La Ingeniera', races: [
+    R('cougar', 'day', 3, 45000, ['m4', 'camaross', 'r33'], 33, .96, 'Invitación cerrada'),
+    R('ciudad', 'sunset', 1, 50000, ['gt500', 'g82', 'supra_tuned'], 33.5, .97, 'Hora pico'),
+    R('canon', 'day', 1, 56000, ['r34', 'rwb', 'f22'], 34, .98, 'Pared contra pared'),
+    R('bosque', 'sunset', 1, 105000, ['g80', 'r34v', 'f40'], 34.5, 1, 'El reto de La Ingeniera'),
   ] },
-  { name: 'La leyenda', boss: 'El Fantasma', races: [
-    R('nevado', 'night', 1, 110000, ['m4csl', 'c8', 'zl1'], 35, .98, 'Sin público', MENTOR, 'Clase S. Los que corren aquí no salen en las fotos.'),
-    R('puerto', 'night', 3, 120000, ['c4s', 'a90p', 'm4comp'], 35.5, 1, 'Volver al puerto', MENTOR, 'Aquí empezaste con mi Miata. Mira en qué andas ahora.'),
-    R('uluru', 'night', 3, 135000, ['r35n', 'c8w', 'zl1'], 36, 1.01, 'Arena y neón', MENTOR, 'Una más y te lo encuentras. Nadie le ha visto la cara a El Fantasma.'),
-    R('sakura', 'night', 3, 300000, ['lp700', 'r35n', 'c8w'], 36.5, 1.03, 'El último reto', 'El Fantasma', 'Todos los que llegaron hasta acá querían ser yo. Tú corres distinto. Demuéstralo.'),
+  { name: 'El Fantasma del Sakura', boss: 'El Fantasma', races: [
+    R('nevado', 'night', 1, 110000, ['m4csl', 'c8', 'zl1'], 35, .98, 'Sin público'),
+    R('puerto', 'night', 3, 120000, ['c4s', 'a90p', 'm4comp'], 35.5, 1, 'Volver al puerto'),
+    R('uluru', 'night', 3, 135000, ['r35n', 'c8w', 'zl1'], 36, 1.01, 'Arena y neón'),
+    R('sakura', 'night', 3, 300000, ['lp700', 'r35n', 'c8w'], 36.5, 1.03, 'El último reto'),
   ] },
 ];
 export const CREW = ['Lina', 'Beto', 'Yuri', 'Caro', 'Memo', 'Sofi', 'Nando', 'Pipe', 'Dani'];
 export const RACES = CHAPTERS.flatMap((c, k) => c.races.map((r, i) => ({ ...r, id: `${k + 1}-${i + 1}`, ch: k, i, boss: i === 3, n: k * 4 + i })));
-export const END = 'El Fantasma se quitó el casco: era Don Chucho. «Ese Miata fue mío cuando empecé. Ahora la leyenda eres tú».';
+export const END = 'Nico volvió a casa. Y el Miata, al taller de la 7 de Agosto.';
 
 // ---------- Partida guardada ----------
 const FRESH = () => ({ v: 1, money: 0, cars: [START], car: START, won: [] });
