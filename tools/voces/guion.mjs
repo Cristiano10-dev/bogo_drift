@@ -1,7 +1,7 @@
-// Guion hablado de la historia. Entre corchetes, la intención para la voz (no se muestra). Cada bloque es una sola toma de ElevenLabs.
-// Se corta en frases con tools/voces/cortar.mjs. Clave: id de la escena o del aviso de radio.
+// Guion hablado de la historia. Entre corchetes, la intención para la voz (no se muestra). Cada bloque agrupa a un personaje.
+// Clave: id de la escena o del aviso de radio.
 export const VOCES = {
-  chucho1: ['9TcPbUAhHnAV8mzFDAWU', [
+  chucho1: ['chucho1', [
     ['prologo', 'Chucho', '[sighs] Seis años lleva este Miata bajo esa lona. No lo vendí. No pude.'],
     ['prologo', 'Chucho', '[softly] Era de tu hermano. De Nico. En este puerto aprendió a derrapar, de madrugada, cuando nadie miraba.'],
     ['prologo', 'Chucho', '[sad] Una noche subió al Monte Sakura a correr... y no volvió. Encontraron el casco. A él, nunca.'],
@@ -13,7 +13,7 @@ export const VOCES = {
     ['2-2', 'Chucho', 'Entre las rocas no mires la pared, mira la salida. [softly] Eso se lo dije a Nico mil veces.'],
     ['2-3', 'Chucho', '[grave] Esta es la montaña. La misma de esa noche. Si te tiembla la mano, respira. Yo estoy aquí.'],
   ]],
-  chucho2: ['9TcPbUAhHnAV8mzFDAWU', [
+  chucho2: ['chucho2', [
     ['3-1', 'Chucho', 'Kenji no habla con nadie desde esa noche. Pero siempre acepta correr contra quien gana tres seguidas. Ya sabes qué toca.'],
     ['3-2', 'Chucho', '[worried] Anoche llamaron al taller. No dijeron nada. Sólo se oía un motor... Bueno. Concéntrate en la pista.'],
     ['3-3', 'Chucho', 'Hay hielo en las orillas. Despacio en la entrada... y con alma en la salida.'],
@@ -26,7 +26,7 @@ export const VOCES = {
     ['5-3', 'Chucho', '[determined] La deuda ya está paga. Él no lo sabe. Díselo tú... cuando le ganes.'],
     ['final', 'Chucho', '[laughing through tears] Bueno, bueno... ¿se van a quedar ahí toda la noche? En el taller hay tinto caliente.'],
   ]],
-  chucho3: ['9TcPbUAhHnAV8mzFDAWU', [
+  chucho3: ['chucho3', [
     ['r-salida', 'Chucho', '[shouting, excited] ¡Ahora! ¡Dale, dale, dale!'],
     ['r-primero', 'Chucho', '[excited] ¡Eso! ¡Vas adelante! ¡No mires atrás!'],
     ['r-pasaron', 'Chucho', '[urgent] ¡Te pasaron! Calma... todavía hay pista.'],
@@ -36,34 +36,34 @@ export const VOCES = {
     ['r-gana', 'Chucho', '[laughing, overjoyed] ¡Ganaste! ¡Carajo, ganaste!'],
     ['r-pierde', 'Chucho', '[gently] No pasa nada. Respira. Vamos otra vez.'],
   ]],
-  tono: ['bnes5tb6xZ5GxqUjhUSq', [
+  tono: ['tono', [
     ['1-4', 'Toño', '[scoffs] No puede ser. Otra vez ese apellido en la calle. [mockingly] ¿Y quién te dijo que te quedaba bien?'],
     ['1-4', 'Toño', '[cocky] Hagamos algo. Si me ganas, te cuento lo que sé de esa noche. Si pierdes... guardas las llaves para siempre.'],
     ['1-4b', 'Toño', '[out of breath] Está bien... está bien. [sincere] Nico me enseñó a manejar, ¿sabes? Yo era un pelado, y él me prestaba su carro.'],
     ['1-4b', 'Toño', '[quietly] Esa noche alguien lo esperaba en la meta. Se llama Mara. Nunca volvió a hablar de eso.'],
   ]],
-  mara: ['pCdiKCPzHh3zlGie8hO4', [
+  mara: ['mara', [
     ['2-4', 'Mara', '[coldly] Cuando me dijeron tu apellido, apagué el radio. Pensé que era una broma.'],
     ['2-4', 'Mara', '[bitter] Yo lo esperé en la meta hasta que amaneció. No me pidas cariño. Gáname... y hablamos.'],
     ['2-4b', 'Mara', '[exhales] Manejas como él. [hurt] Eso duele, ¿sabes?'],
     ['2-4b', 'Mara', '[voice breaking] Nos íbamos a casar en diciembre. Me dejó un mensaje: si algo pasa, cuida a mi familia. Y yo no fui capaz de buscarte.'],
     ['2-4b', 'Mara', '[firm] Kenji corrió contra él. Fue el último que lo vio. Haz que te mire a los ojos.'],
   ]],
-  kenji: ['jTGYFIR1qtd0IgwOoVUB', [
+  kenji: ['kenji', [
     ['3-4', 'Kenji', '[calm, tired] Seis años. Cada noche bajo esta montaña. Cada noche llego a la misma curva... y freno.'],
     ['3-4', 'Kenji', '[quietly] Tu hermano no frenó. Muéstrame si tú tampoco.'],
     ['3-4b', 'Kenji', '[exhales slowly] Se salió en la séptima curva. Yo bajé corriendo, con las manos rotas de tanto agarrarme de las piedras.'],
     ['3-4b', 'Kenji', '[haunted] Encontré su carro. El casco. Pero la puerta estaba abierta... y el asiento, vacío.'],
     ['3-4b', 'Kenji', '[intense whisper] ¿Entiendes lo que te digo? Nico salió caminando.'],
   ]],
-  ingeniera: ['F5ptV4qdaPGL7jESlmhi', [
+  ingeniera: ['ingeniera', [
     ['4-4', 'La Ingeniera', '[cool, precise] Analicé todas tus carreras. Frenas tarde, sueltas la cola antes, y corriges con la izquierda.'],
     ['4-4', 'La Ingeniera', '[intrigued] Sólo conozco a otra persona que maneja así. Y le construyo los carros desde hace seis años.'],
     ['4-4b', 'La Ingeniera', '[moved, quietly] Los números no mienten. Tienes su firma.'],
     ['4-4b', 'La Ingeniera', 'El Fantasma corre de noche en el Monte Sakura, contra un solo rival al año. Tres victorias más... y te toca a ti.'],
     ['4-4b', 'La Ingeniera', '[softly] ¿Quieres saber quién es? Pregúntale a tu mecánico. Él me paga las piezas.'],
   ]],
-  nico: ['Zqy1Jiy7U3hjIFJMvfa7', [
+  nico: ['nico', [
     ['5-4', 'El Fantasma', '[low, cold] No deberías estar aquí.'],
     ['5-4', 'El Fantasma', '[grave] Esta montaña ya se llevó a alguien de tu familia. Devuélvete.'],
     ['5-4', 'El Fantasma', '¿No? [soft, proud] No. Claro que no. Entonces corre... como te enseñé.'],
