@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CARS, TRACKS, CITY } from './data.js';
 import { World } from './world.js';
 import { Car, STEP, ASSIST } from './physics.js';
-import { Progress, Bot, bump, clockText } from './race.js';
+import { Progress, Bot, bump, touch, clockText } from './race.js';
 import { DriftScore } from './score.js';
 import { Fx } from './fx.js';
 import { Sound } from './audio.js';
@@ -45,7 +45,7 @@ async function pickCar(i, on) {
   carIdx = (i + CARS.length) % CARS.length; if (!cityOn()) store.set('car', CARS[carIdx].id); if (net.active && net.players[net.slot]?.car !== CARS[carIdx].id) net.setCar(CARS[carIdx].id); if (screen === 'menu') menuUi();
   const v = await world.setCar(CARS[carIdx].id, on); view = v; if (car) { car.spec = CARS[carIdx]; }
 }
-const place = (n) => { car.reset(n.x, n.z, n.yaw, n.y); prev = snap(); view?.fx.last.fill(null); camPos = null; };
+const place = (n) => { car.reset(n.x, n.z, n.yaw, n.y); prev = snap(); view?.fx.last.fill(null); camPos = null; for (const r of net.remotes.values()) r.touch = {}; };
 const shift = (n, o) => ({ x: n.x + Math.cos(n.yaw) * o, z: n.z - Math.sin(n.yaw) * o, yaw: n.yaw });
 const toStart = () => { // parrilla: dos por fila para que nadie aparezca encima de otro
   if (map.deep) { const far = (s) => Math.min(99, ...[...net.remotes.values()].map((r) => r.pos ? Math.hypot(r.pos.x - s.x, r.pos.z - s.z) : 99)); place([...map.spawns].sort(() => Math.random() - .5).sort((a, b) => (far(b) > 7) - (far(a) > 7))[0]); return; }
@@ -191,7 +191,7 @@ const rivals = {
     for (const [id, e] of this.views) if (!net.remotes.has(id) && !bots.some((b) => b.id === id)) { e.drop(); this.views.delete(id); }
     for (const b of bots) b.sample = () => ({ ...b.car, ...lerp(b.old, b.car, clamp(acc / STEP, 0, 1)), brake: b.car.reverse ? 0 : b.car.brake });
     for (const r of [...net.remotes.values(), ...bots]) {
-      const e = this.slot(r), s = r.sample(now); if (s && mode.laps && !r.finish && net.active) { r.prog ??= new Progress(map, laps()); if (!r.seen) { r.prog.reset(s.x, s.z); } r.seen = r.prog; r.prog.update(s.x, s.z); } r.pos = screen === 'play' ? s : null; if (!e.view) continue; e.view.group.visible = !!r.pos; if (!r.pos) continue;
+      const e = this.slot(r), s = r.sample(now); if (s && mode.laps && !r.finish && net.active) { r.prog ??= new Progress(map, laps()); if (!r.seen) { r.prog.reset(s.x, s.z); } r.seen = r.prog; r.prog.update(s.x, s.z); } if (s && r.body && Math.hypot(s.x - r.body.x, s.z - r.body.z) > 8) r.touch = {}; r.body = s && net.active ? { x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vz: s.vz } : null; r.pos = screen === 'play' ? s : null; if (!e.view) continue; e.view.group.visible = !!r.pos; if (!r.pos) continue;
       const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), vf = s.vx * sy + s.vz * cy, k = Math.min(1, dt * 8);
       e.ax = (e.ax ?? 0) + (((vf - (e.vf ?? vf)) / Math.max(dt, .004)) - (e.ax ?? 0)) * k; e.vf = vf; const yr = Math.atan2(Math.sin(s.yaw - (e.yaw ?? s.yaw)), Math.cos(s.yaw - (e.yaw ?? s.yaw))) / Math.max(dt, .004); e.yaw = s.yaw; e.ay = (e.ay ?? 0) + (clamp(yr * vf, -12, 12) - (e.ay ?? 0)) * k;
       e.wheel += (s.hand > .6 ? 0 : (vf + s.spin * 12) / .31) * dt; Object.assign(s, { y: map.deep ? s.y : map.height(s.x, s.z), air: map.deep && s.y - map.height(s.x, s.z, s.y) > .4, speed: Math.hypot(s.vx, s.vz), wheelAng: e.wheel, slipF: 0, ax: e.ax, ay: e.ay, reverse: false });
@@ -202,7 +202,7 @@ const rivals = {
     const v = new THREE.Vector3(), c = world.camera;
     for (const [id, e] of this.views) {
       const r = net.remotes.get(id) ?? bots.find((b) => b.id === id), g = e.view?.group; let on = !!(r?.pos && g?.visible); if (on) { v.copy(g.position); v.y += 1.9; const d = v.distanceTo(c.position); v.project(c); on = v.z < 1 && d < 160 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; }
-      e.tag.hidden = !on; if (!on) continue; e.pts.textContent = r.live > 15 ? fmt(r.live) : ''; e.tag.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+      e.tag.hidden = !on; if (!on) continue; e.tag.style.opacity = r.touch?.ghost > 0 ? .5 : 1; e.pts.textContent = r.live > 15 ? fmt(r.live) : ''; e.tag.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
     }
   },
 };
@@ -321,6 +321,10 @@ function tick(dt) {
   while (acc >= STEP) {
     acc -= STEP; if (!live) continue;
     prev = snap(); car.step(cmd, STEP);
+    if (net.active && !fin) for (const r of net.remotes.values()) { // los demás jugadores: un roce suena pero no corta el drift
+      const b = r.body; if (!b) continue; b.x += b.vx * STEP; b.z += b.vz * STEP; const v = touch(car, b, r.touch ??= {}, STEP); if (v < 1) continue;
+      if (v > 9) car.hit = Math.max(car.hit, v); else { sound.crash(v * .8); shake = Math.min(1, .2 + v * .06); }
+    }
     if (mode.laps) {
       if (go && !raceAt) raceT += STEP;
       for (const b of bots) { b.old = { x: b.car.x, y: b.car.y, z: b.car.z, yaw: b.car.yaw }; b.step(go, raceT, fin ? 0 : prog.dist - b.prog.dist); }

@@ -51,4 +51,25 @@ export function bump(a, b) {
   return hit;
 }
 
+// Choque con un auto que llega por la red. Cada equipo mueve sólo el suyo y se queda con su mitad del golpe:
+// el otro hace lo mismo del otro lado. `m` recuerda el contacto; devuelve la velocidad de cierre al empezar.
+const GRACE = 2.5;
+export function touch(a, b, m, dt) {
+  const dx = a.x - b.x, dz = a.z - b.z, far = dx * dx + dz * dz > 24 || Math.abs((a.y ?? 0) - (b.y ?? 0)) > 1.5;
+  // Por el retraso, el otro puede llegar ya frenado por su propio choque: se guarda la velocidad que traía, que cae más rápido que frenando
+  const sp = Math.hypot(b.vx, b.vz); m.s = Math.max(0, (m.s ?? 0) - 14 * dt); if (sp >= m.s) { m.s = sp; m.vx = b.vx; m.vz = b.vz; }
+  if (m.ghost === undefined) m.ghost = GRACE; // recién aparecido: se atraviesa hasta que pase el plazo y queden separados
+  if (m.ghost > 0) { m.ghost -= dt; if (m.ghost <= 0 && !far) m.ghost = .1; return 0; }
+  if (far) { m.on = false; return 0; }
+  let hit = 0, any = false;
+  for (const p of [1.25, -1.25]) for (const q of [1.25, -1.25]) {
+    const rx = Math.sin(a.yaw) * p, rz = Math.cos(a.yaw) * p, ax = a.x + rx - b.x - Math.sin(b.yaw) * q, az = a.z + rz - b.z - Math.cos(b.yaw) * q, d = Math.hypot(ax, az);
+    if (d > 1.84 || d < 1e-4) continue; any = true;
+    const nx = ax / d, nz = az / d, o = Math.min(.05, (1.84 - d) / 2), k = m.on || !m.s ? 0 : m.s / (Math.hypot(m.vx, m.vz) || 1), now = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz, vn = m.on ? now : Math.min(now, (a.vx - m.vx * k) * nx + (a.vz - m.vz * k) * nz); a.x += nx * o; a.z += nz * o;
+    if (vn >= 0) continue; const j = -vn * (m.on ? .02 : .6); a.vx += nx * j; a.vz += nz * j; // el golpe va una vez; después sólo se empuja
+    if (!m.on) { a.r = Math.max(-2.6, Math.min(2.6, a.r + (rz * nx - rx * nz) * j * .28)); hit = Math.max(hit, -vn); m.on = true; }
+  }
+  m.on = any; return hit;
+}
+
 export const clockText = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;

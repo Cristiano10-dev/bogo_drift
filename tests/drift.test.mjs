@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { Car, STEP, ASSIST } from '../src/physics.js';
-import { Bot, Progress } from '../src/race.js';
+import { Bot, Progress, touch } from '../src/race.js';
 import { DriftScore } from '../src/score.js';
 import { TrackMap, ROAD } from '../src/map.js';
 import { CARS, TRACKS } from '../src/data.js';
@@ -68,4 +68,18 @@ test('carrera: los rivales completan vueltas y los atajos no cuentan', () => {
     let t = 0; while (!bot.finish && t < 260) { bot.step(true, t, 0); t += STEP; } assert.ok(bot.finish > 30, `${T.id} ${t}`);
     const p = new Progress(map, 3); p.reset(...map.line[0]); p.update(...map.line[300]); assert.ok(p.dist < 40);
   }
+});
+
+test('choque en línea: cada equipo mueve lo suyo, el golpe se reparte y el recién llegado se atraviesa', () => {
+  const mk = (z, vz, m = { ghost: 0 }) => ({ x: 0, y: 0, z, yaw: 0, vx: 0, vz, r: 0, m });
+  // Dos equipos con 200 ms de retraso: uno embiste por detrás al que está quieto
+  const A = mk(0, 12), B = mk(9, 0), seen = { A: [], B: [] }; let hits = 0;
+  for (let k = 0; k < 240; k++) {
+    seen.A.push({ ...A }); seen.B.push({ ...B }); const a = { ...(seen.A[k - 24] ?? seen.A[0]) }, b = { ...(seen.B[k - 24] ?? seen.B[0]) };
+    for (const c of [A, B]) c.z += c.vz * STEP; if (touch(A, b, A.m, STEP) > 1) hits++; if (touch(B, a, B.m, STEP) > 1) hits++;
+  }
+  assert.ok(A.vz < 9 && A.vz > -3, `embestidor ${A.vz}`); assert.ok(B.vz > 3 && B.vz < 13, `embestido ${B.vz}`); assert.ok(B.z - A.z > 2.5, `separación ${B.z - A.z}`); assert.ok(hits >= 2 && hits <= 6, `golpes ${hits}`);
+  const up = mk(0, 5), roof = { ...mk(1, 0), y: 4.4 }; assert.equal(touch(up, roof, up.m, STEP), 0); assert.equal(up.vz, 5); // otro piso
+  const nu = mk(0, 5, {}), o = mk(1, 0); for (let t = 0; t < 4; t += STEP) assert.equal(touch(nu, o, nu.m, STEP), 0); // encima al aparecer: no salta
+  o.z = 40; for (let t = 0; t < .2; t += STEP) touch(nu, o, nu.m, STEP); o.z = 4.2; assert.ok(touch(nu, o, nu.m, STEP) > 1);
 });
