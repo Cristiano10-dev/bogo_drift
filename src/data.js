@@ -46,6 +46,8 @@ export const CARS = [
 ];
 
 // line: eje de la pista en celdas del mapa físico (0.5 m), en el sentido de marcha
+// Ciudad abierta del modo libre: se genera con tools/make-bogo.mjs y su física está en src/city.js
+export const CITY = { id: 'bogo', city: true, name: 'Bogo', place: 'Ciudad abierta, siempre en línea', own: true, sky: ['#5f86ad', '#d3dbe0', '#8f8b83'], sun: [-.55, .62, .5], sunColor: '#fff0d8', sunPower: 2.5, ambient: 1.35, fog: [200, 1250], smoke: '#eeeff0', line: [[0, 0], [94, 0], [94, 96], [68, 96], [68, 49], [34, 49], [34, 96], [0, 96]].map(([x, z]) => [x * 2, z * 2]) };
 export const TRACKS = [
   {
     id: 'cougar', baked: true, name: 'Cougar Circuit', place: 'Bosque de montaña', author: 'HRacing', license: 'CC BY-NC 4.0', url: 'https://sketchfab.com/3d-models/cougar-circuit-drift-track-bea48880c8084560916dfd36f8a0f82e',

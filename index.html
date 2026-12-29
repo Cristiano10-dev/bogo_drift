@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bogo Drift</title>
-<meta name="claude:search" content="Juego de drift en 3D para el navegador. Se elige entre 37 autos y 8 pistas, y se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, y suma 8 pistas y 37 autos. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14181d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
@@ -29,11 +29,12 @@
     <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><button id="carKind"></button><button id="next" aria-label="Auto siguiente">›</button></div>
   </section>
   <section class="race glass" aria-label="Partida">
-    <div class="pista"><p class="lab">Pista</p><button id="trackBtn" aria-label="Elegir pista"></button></div>
+    <div class="pista"><p class="lab">Lugar</p><button id="trackBtn" aria-label="Elegir pista"></button></div>
     <fieldset id="modes"><legend>Modo</legend></fieldset>
     <div class="opts"><button class="setup" id="setupBtn"><span>Ayuda de drift</span><b id="assistName"></b></button><button class="setup"><span>Ambiente</span><b id="ambName"></b></button></div>
     <div id="room" hidden><p><span>Sala</span><b id="roomCode"></b><button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
-    <div class="gos"><button id="go">Salir a pista</button><button id="online">Jugar en línea</button></div>
+    <label class="who">Tu nombre<input id="cName" maxlength="14" autocomplete="nickname" placeholder="Piloto"></label>
+    <div class="gos"><button id="go">Salir a pista</button><button id="online">Sala privada</button></div>
     <p id="record"></p>
   </section>
 </main>
@@ -68,13 +69,13 @@
   <div id="sliders"></div>
   <h2>Ambiente</h2><div id="amb" class="trio"></div>
   <div class="row"><button class="main" id="setupClose">Listo</button></div></dialog>
-<dialog id="onlineBox"><h2>Jugar en línea</h2>
+<dialog id="onlineBox"><h2>Sala privada</h2>
   <form id="onlineForm" novalidate>
     <label for="pName">Tu nombre</label><input id="pName" maxlength="14" autocomplete="nickname" placeholder="Piloto">
     <button type="button" id="create" class="main">Crear sala</button>
     <label for="pCode">¿Te pasaron un código?</label><div class="code"><input id="pCode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE"><button id="join">Entrar</button></div>
   </form>
-  <p id="onlineMsg" role="status"></p><p class="fine">Hasta 4 jugadores. La conexión es directa entre ustedes, así que los demás equipos de la sala pueden ver tu dirección IP: juega con gente conocida.</p>
+  <p id="onlineMsg" role="status"></p><p class="fine">Para jugar solo con conocidos. En Bogo, en cambio, cualquiera puede ver tu nombre y tu auto. Hasta 4 jugadores. La conexión es directa entre ustedes, así que los demás equipos de la sala pueden ver tu dirección IP: juega con gente conocida.</p>
   <div class="row"><button id="onlineClose">Cerrar</button></div></dialog>
 <dialog id="creditsBox"><h2>Créditos</h2><p>Los modelos 3D son de sus autores en Sketchfab y se optimizaron para la web. Los que dicen NC no permiten uso comercial.</p><ul id="creditList"></ul><div class="row"><button class="main" id="creditsClose">Cerrar</button></div></dialog>
 <script type="module" src="./src/main.js"></script>

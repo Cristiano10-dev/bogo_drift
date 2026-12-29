@@ -1,5 +1,5 @@
 // Mapa físico de la pista: altura, tipo de superficie y distancia a obstáculos en una rejilla regular.
-export const ROAD = 1, KERB = 2, OFF = 3;
+export const ROAD = 1, KERB = 2, OFF = 3, PARK = 4; // PARK: pasto o arena donde también se puntúa
 
 export class TrackMap {
   constructor(buf, line) {

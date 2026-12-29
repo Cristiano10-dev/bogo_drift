@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { TrackMap, fetchBytes } from './map.js';
+import { CityMap } from './city.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
 let loader;
@@ -20,6 +21,18 @@ export const AMBIENCE = {
   day: { low: 1, power: 1, ambient: 1, env: .95, disc: 1, smoke: 1 },
   sunset: { sky: ['#4a5a94', '#ffb98a'], sun: '#ffab66', fill: '#f2b8a0', low: .3, power: 1.05, ambient: .72, env: .8, disc: 1.2, smoke: .85 },
   night: { sky: ['#070c1c', '#26345c'], sun: '#a8c0ff', fill: '#8ea6e6', low: .9, power: .3, ambient: .52, env: .45, disc: .35, smoke: .42 },
+};
+
+// Materiales de la ciudad que cambian con la hora: ventanas, avisos, charcos de luz y la torre Colpatria
+const lit = (m, day, sunset, night) => { m.userData.lit = { day, sunset, night }; return m; }, front = (f = -2) => ({ polygonOffset: true, polygonOffsetFactor: f, polygonOffsetUnits: f });
+const wall = (o) => lit(new THREE.MeshLambertMaterial({ name: o.name, map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.emissiveMap }), 0, .5, 1);
+const CITY_MAT = {
+  f_ladrillo: wall, f_gris: wall, f_vidrio: wall,
+  sign: (o) => lit(new THREE.MeshLambertMaterial({ name: 'sign', map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.emissiveMap }), .15, .4, .75),
+  lit: () => lit(new THREE.MeshLambertMaterial({ name: 'lit', vertexColors: true, emissive: '#ffb765' }), 0, .45, .95),
+  noche: () => lit(new THREE.MeshBasicMaterial({ name: 'noche', vertexColors: true, toneMapped: false }), .45, .9, 1.35),
+  pool: () => lit(new THREE.MeshBasicMaterial({ name: 'pool', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...front(-3) }), 0, .45, 1),
+  paint: () => new THREE.MeshLambertMaterial({ name: 'paint', vertexColors: true, ...front() }),
 };
 
 export class World {
@@ -58,22 +71,22 @@ export class World {
   }
   async setTrack(T, onBytes) {
     if (!this.tracks.has(T.id)) {
-      const [map, buf] = await Promise.all([TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.id}.glb`, onBytes)]);
+      const [map, buf] = await Promise.all([T.city ? new CityMap() : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.id}.glb`, onBytes)]);
       const g = await parse(buf), aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
       g.traverse((m) => {
         if (!m.isMesh) return;
         const o = m.material;
         if (!mats.has(o)) {
           const soft = o.transparent;
-          mats.set(o, o.name === 'glow' ? new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true, toneMapped: false }) : o.name === 'water' ? new THREE.MeshStandardMaterial({ name: 'water', vertexColors: true, roughness: .16, metalness: .25 }) : new THREE.MeshLambertMaterial({ name: o.name, map: o.map, color: o.color, vertexColors: o.vertexColors, side: o.side, transparent: soft, alphaTest: o.alphaTest || (soft ? 0.02 : 0), depthWrite: !soft, polygonOffset: soft, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+          mats.set(o, T.city && CITY_MAT[o.name] ? CITY_MAT[o.name](o) : o.name === 'glow' ? new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true, toneMapped: false }) : o.name === 'water' ? new THREE.MeshStandardMaterial({ name: 'water', vertexColors: true, roughness: .16, metalness: .25 }) : new THREE.MeshLambertMaterial({ name: o.name, map: o.map, color: o.color, vertexColors: o.vertexColors, side: o.side, transparent: soft, alphaTest: o.alphaTest || (soft ? 0.02 : 0), depthWrite: !soft, polygonOffset: soft, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
           if (o.map) o.map.anisotropy = aniso;
           // La luz horneada en los vértices viene en sRGB: sin corregir, la pista queda casi negra
           if (T.baked) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
         }
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|MountainsPalette$|MiscTrack\.?002/.test(o.name);
+        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
-      this.tracks.set(T.id, { group: g, map, glow: [...mats.values()].filter((m) => m.name === 'glow') });
+      this.tracks.set(T.id, { group: g, map, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
     }
     const t = this.tracks.get(T.id);
     if (this.track) this.scene.remove(this.track.group);
@@ -87,6 +100,7 @@ export class World {
     this.sky.material.uniforms.a.value.set(zen); this.sky.material.uniforms.b.value.set(hor); this.sunDir = new THREE.Vector3(...sun).normalize();
     this.sky.material.uniforms.s.value.copy(this.sunDir); this.sky.material.uniforms.sc.value.set(A.sun ?? T.sunColor).multiplyScalar(A.disc);
     for (const m of this.track?.glow ?? []) m.color.setScalar({ day: .8, sunset: 1, night: 1.25 }[id]);
+    for (const m of this.track?.lit ?? []) { const v = m.userData.lit[id]; if (m.isMeshBasicMaterial) { m.color.setScalar(v); m.visible = v > 0; } else m.emissiveIntensity = v; }
     this.scene.fog = new THREE.Fog(hor, ...T.fog); this.sun.color.set(A.sun ?? T.sunColor); this.sun.intensity = T.sunPower * A.power;
     this.hemi.color.set(A.fill ?? hor); this.hemi.groundColor.set(gnd); this.hemi.intensity = T.ambient * A.ambient;
     this.#environment(gnd, A.env);
@@ -145,7 +159,7 @@ class CarView {
     this.roll = 0; this.pitch = 0; this.vr = 0; this.vp = 0;
   }
   update(p, car, map, dt) {
-    const g = this.group, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), h = (f, s) => map.height(p.x + sy * f + cy * s, p.z + cy * f - sy * s);
+    const g = this.group, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), h = (f, s) => { const v = map.height(p.x + sy * f + cy * s, p.z + cy * f - sy * s, p.y); return !map.deep ? v : car.air ? p.y : Math.min(p.y + .5, Math.max(p.y - .5, v)); };
     const fl = h(1.3, 0.75), fr = h(1.3, -0.75), rl = h(-1.3, 0.75), rr = h(-1.3, -0.75);
     g.position.set(p.x, Math.max((fl + fr + rl + rr) / 4, p.y - 0.02), p.z);
     g.rotation.set(-Math.atan2(fl + fr - rl - rr, 5.2), p.yaw, Math.atan2(fl + rl - fr - rr, 3));

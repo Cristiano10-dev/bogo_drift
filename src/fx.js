@@ -28,9 +28,9 @@ export class Fx {
   }
   // Humo y marcas de un auto (propio o rival); el estado de emisión vive en view.fx
   emit(dt, car, view, map, tint, dust) {
-    const F = view.fx, lock = car.reverse ? 0 : car.brake * Math.min(1, Math.max(0, car.speed - 5) / 12) * .3, sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), rear = Math.max(car.slide, car.spin * 0.8, car.hand * (car.speed > 4 ? 0.7 : 0), lock), rate = rear > 0.12 ? 26 + 75 * rear : car.offroad && car.speed > 6 ? 24 : 0;
+    const F = view.fx, H0 = (X, Z) => map.height(X, Z, car.y ?? 0), lock = car.reverse || car.air ? 0 : car.brake * Math.min(1, Math.max(0, car.speed - 5) / 12) * .3, sy = Math.sin(car.yaw), cy = Math.cos(car.yaw), rear = car.air ? 0 : Math.max(car.slide, car.spin * 0.8, car.hand * (car.speed > 4 ? 0.7 : 0), lock), rate = rear > 0.12 ? 26 + 75 * rear : !car.air && car.offroad && car.speed > 6 ? 24 : 0;
     F.acc += rate * dt; const col = car.offroad >= 0.5 ? dust : tint;
-    const at = (w) => { const [s, , f] = w.c, x = car.x + sy * f + cy * s, z = car.z + cy * f - sy * s; return [x, map.height(x, z), z]; };
+    const at = (w) => { const [s, , f] = w.c, x = car.x + sy * f + cy * s, z = car.z + cy * f - sy * s; return [x, H0(x, z), z]; };
     const rw = view.wheels.filter((w) => !w.front);
     while (F.acc > 1) { F.acc--; const [x, y, z] = at(rw[Math.random() < .5 ? 0 : 1]); this.puff(x, y + .15, z, car.vx * .16 - sy * car.spin * 2, car.vz * .16 - cy * car.spin * 2, Math.min(1, rear), col); }
     // marcas
@@ -41,7 +41,7 @@ export class Fx {
       if (!L) { F.last[i] = { x, z, a: 0, e: null }; return; }
       const dx = x - L.x, dz = z - L.z, l = Math.hypot(dx, dz); if (l < .28) return;
       if (l > 4) { F.last[i] = null; return; }
-      const nx = -dz / l * hw, nz = dx / l * hw, H = (X, Z) => [X, map.height(X, Z) + .022, Z], e = [...H(x + nx, z + nz), ...H(x - nx, z - nz)], b = L.e ?? [...H(L.x + nx, L.z + nz), ...H(L.x - nx, L.z - nz)];
+      const nx = -dz / l * hw, nz = dx / l * hw, H = (X, Z) => [X, H0(X, Z) + (map.deep ? .06 : .022), Z], e = [...H(x + nx, z + nz), ...H(x - nx, z - nz)], b = L.e ?? [...H(L.x + nx, L.z + nz), ...H(L.x - nx, L.z - nz)];
       const k = this.q = (this.q + 1) % Q; this.mp.array.set(b, k * 12); this.mp.array.set(e, k * 12 + 6);
       for (let v = 0; v < 4; v++) this.mc.array.set([.025, .025, .03, v < 2 ? L.a : a], k * 16 + v * 4);
       this.mp.addUpdateRange(k * 12, 12); this.mc.addUpdateRange(k * 16, 16); this.mp.needsUpdate = this.mc.needsUpdate = true;

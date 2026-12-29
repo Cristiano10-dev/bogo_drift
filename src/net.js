@@ -9,9 +9,11 @@ export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g,
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Piloto';
 const okCar = (id) => CARS.some((c) => c.id === id) ? id : CARS[0].id;
 
-// Estado de un auto: 14 números. Lo que llega de la red se valida antes de usarse.
-const KEYS = ['x', 'z', 'yaw', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake', 'offroad', 'live', 'total', 'fin'];
-export const pack = (seq, t, c, live, total, fin = 0) => [seq, Math.round(t), ...[c.x, c.z, c.yaw, c.vx, c.vz, c.steer, c.slide, c.spin, c.hand, c.reverse ? 0 : c.brake, c.offroad].map((v) => Math.round(v * 1000) / 1000), Math.round(live), Math.round(total), Math.round(fin * 100) / 100];
+// Ciudad: una sola sala pública sin anfitrión. Todos publican y escuchan el mismo tema en los relevos
+const PLAZA = 'bogo-drift-ciudad/1', CROWD = 15, okId = (s) => /^c[0-9a-f]{16}$/.test(s);
+// Estado de un auto: 15 números. Lo que llega de la red se valida antes de usarse.
+const KEYS = ['x', 'y', 'z', 'yaw', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake', 'offroad', 'live', 'total', 'fin'];
+export const pack = (seq, t, c, live, total, fin = 0) => [seq, Math.round(t), ...[c.x, c.y ?? 0, c.z, c.yaw, c.vx, c.vz, c.steer, c.slide, c.spin, c.hand, c.reverse ? 0 : c.brake, c.offroad].map((v) => Math.round(v * 1000) / 1000), Math.round(live), Math.round(total), Math.round(fin * 100) / 100];
 export function unpack(a) {
   if (!Array.isArray(a) || a.length !== KEYS.length + 2 || !a.every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e10)) return null;
   const s = { seq: a[0], t: a[1] }; KEYS.forEach((k, i) => { s[k] = a[i + 2]; }); return s;
@@ -33,7 +35,7 @@ export class Remote {
     if (b !== a && t <= b.t) {
       if (Math.hypot(b.x - a.x, b.z - a.z) > 25) return out; // reaparición: salto directo
       const k = Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
-      for (const q of ['x', 'z', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake']) out[q] = a[q] + (b[q] - a[q]) * k;
+      for (const q of ['x', 'y', 'z', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake']) out[q] = a[q] + (b[q] - a[q]) * k;
       out.yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * k;
     } else { const e = Math.min(0.25, Math.max(0, (t - b.t) / 1000)); out.x += b.vx * e; out.z += b.vz * e; }
     return out;
@@ -43,7 +45,8 @@ export class Remote {
 export class Net {
   // on: { room(), start(msg), closed(texto) }
   constructor(on) { this.on = on; this.reset(); }
-  reset() { this.peer = null; this.hubs = []; this.code = ''; this.host = false; this.me = null; this.players = []; this.remotes = new Map(); this.conns = new Map(); this.seq = 0; this.track = null; this.mode = null; this.race = null; }
+  reset() { this.peer = null; this.hubs = []; this.code = ''; this.host = false; this.me = null; this.players = []; this.remotes = new Map(); this.conns = new Map(); this.seq = 0; this.track = null; this.mode = null; this.race = null; this.city = false; }
+  get online() { return this.city && this.hubs.length > 0; }
   get slow() { return [...this.conns.values()].some((c) => c.slow); }
   get active() { return !!this.code; }
   get slot() { return Math.max(0, this.players.findIndex((p) => p.id === this.me)); }
@@ -88,6 +91,35 @@ export class Net {
     } else if (m.t === 'car' && pl) { pl.car = okCar(m.car); this.#sync(); } else if (m.t === 's' && pl) this.#state(id, m.s, true);
   }
   #gone(id) { if (!this.conns.delete(id)) return; this.players = this.players.filter((p) => p.id !== id); this.#sync(); }
+
+  // Entra a la ciudad. Si un relevo se cae o no abre, se reintenta solo mientras se siga dentro
+  enter({ name, car }) {
+    this.leave(); const id = 'c' + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    Object.assign(this, { code: 'BOGO', city: true, me: id, mode: 'free', players: [{ id, name: cleanName(name), car }], beat: 0, tick: 0, said: 0 }); this.on.room();
+    const here = () => this.city && this.me === id, dial = async (u) => {
+      for (let wait = 3000; here(); wait = Math.min(30000, wait * 1.6)) {
+        try { let end; const cut = new Promise((k) => { end = k; }), r = await relay(u, PLAZA, { topic: PLAZA, msg: { i: id, bye: 1 } }, (m) => here() && this.#heard(m), () => end()); if (!here()) return r.close(); this.hubs.push(r); this.#hello(); this.on.room(); wait = 3000; await cut; if (!here()) return; this.hubs = this.hubs.filter((h) => h !== r); this.on.room(); } catch { /* sin este relevo */ }
+        await new Promise((k) => setTimeout(k, wait * (.7 + Math.random() * .6)));
+      }
+    };
+    for (const u of RELAYS) dial(u);
+  }
+  #cast(m) { for (const h of this.hubs) h.publish(PLAZA, { i: this.me, ...m }); }
+  #hello() { const p = this.players[0]; this.said = performance.now(); this.#cast({ n: p.name, c: p.car }); }
+  #heard(m) {
+    const id = m?.i; if (typeof id !== 'string' || !okId(id) || id === this.me) return; const p = this.players.find((q) => q.id === id), now = performance.now();
+    if (m.bye) { if (p) this.#left(id); return; }
+    if (m.c !== undefined) {
+      const name = cleanName(m.n), car = okCar(m.c); if (p && p.name === name && p.car === car) { this.remotes.get(id).seen = now; return; } if (!p && this.players.length > CROWD) return;
+      if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car }); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
+    }
+    const r = this.remotes.get(id), s = r && unpack(m.s); if (!s || Math.abs(s.x) > 400 || Math.abs(s.z) > 400 || Math.abs(s.y) > 60) return; r.slow = true; r.seen = now; r.push(s, now);
+  }
+  #left(id) { this.players = this.players.filter((q) => q.id !== id); this.#remotes(); this.on.room(); }
+  #street(car, live, total) { // 10 estados por segundo, presencia cada 2,5 s y limpieza de quien se fue sin avisar
+    const now = performance.now(); if (this.tick++ & 1) return; this.#cast({ s: pack(++this.seq, now, car, live, total) }); if (now - this.said > 2500) this.#hello();
+    for (const r of [...this.remotes.values()]) if (now - (r.seen ?? now) > 8000) this.#left(r.id);
+  }
 
   // Primero se intenta directo; si en 5 s no abre, se pasa al relevo
   async join(code, me, step = () => {}) {
@@ -147,8 +179,8 @@ export class Net {
   #all(m, except) { for (const [id, c] of this.conns) { if (id === except || !c.open) continue; if (c.slow && m.t === 's' && (m.s[0] & 1)) continue; c.send(m); } }
   #state(id, raw, relay) { const s = unpack(raw), r = this.remotes.get(id); if (!s || !r) return; r.slow = this.slow; r.push(s, performance.now()); if (relay) this.#all({ t: 's', id, s: raw }, id); }
   setup(track, mode) { if (!this.host) return; this.track = track; this.mode = mode; this.race = null; this.#sync(); }
-  setCar(car) { if (!this.active) return; if (this.host) { this.players[0].car = car; this.#sync(); } else this.#all({ t: 'car', car }); }
+  setCar(car) { if (!this.active) return; if (this.city) { this.players[0].car = car; this.#hello(); return; } if (this.host) { this.players[0].car = car; this.#sync(); } else this.#all({ t: 'car', car }); }
   start(secs) { const hold = this.mode === 'free' ? 0 : 3; this.race = { endAt: secs ? performance.now() + (secs + hold) * 1000 : 0 }; this.#all({ t: 'start', left: secs || 0, hold }); this.on.start({ left: secs || 0, hold }); }
-  send(car, live, total, fin) { if (!this.conns.size) return; const s = pack(++this.seq, performance.now(), car, live, total, fin); this.#all(this.host ? { t: 's', id: this.me, s } : { t: 's', s }); }
+  send(car, live, total, fin) { if (this.city) return this.#street(car, live, total); if (!this.conns.size) return; const s = pack(++this.seq, performance.now(), car, live, total, fin); this.#all(this.host ? { t: 's', id: this.me, s } : { t: 's', s }); }
   leave() { const p = this.peer, h = this.hubs, c = [...this.conns.values()]; this.reset(); if (h.length) for (const x of h) x.close(); else c.forEach((x) => x.slow && x.close()); p?.destroy(); }
 }

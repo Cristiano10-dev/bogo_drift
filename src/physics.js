@@ -1,6 +1,6 @@
 // Modelo de auto de dos ejes con curvas de neumático, círculo de fricción en el eje trasero y
 // contravolante asistido. Ejes: frente = (sin yaw, cos yaw); lateral positivo = izquierda.
-import { ROAD, KERB } from './map.js';
+import { ROAD, KERB, PARK } from './map.js';
 
 export const STEP = 1 / 120;
 const G = 9.81, A = 1.25, B = 1.3, INERTIA = 1.75, CG = 0.46, BASE = A + B;
@@ -17,9 +17,9 @@ export const ASSIST = { full: { counter: 1, angle: 1, speed: 1 }, manual: { coun
 
 export class Car {
   constructor(spec, map, assist = ASSIST.full) { this.spec = spec; this.map = map; this.assist = assist; this.reset(0, 0, 0); }
-  reset(x, z, yaw) {
-    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, stopT: 0, drift: 0, on: false, target: 0, hold: 0, push: 0 });
-    this.y = this.map.height(x, z);
+  reset(x, z, yaw, y = 0) {
+    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, stopT: 0, drift: 0, on: false, target: 0, hold: 0, push: 0, vy: 0, air: false, land: 0 });
+    this.y = this.map.height(x, z, y);
   }
   // input: { steer: -1(der)..1(izq), throttle, brake, hand }
   step(input, dt = STEP) {
@@ -37,7 +37,7 @@ export class Car {
     const beta = speed > 2 ? Math.atan2(vs, Math.max(Math.abs(vf), 0.01)) * (vf < 0 ? 0 : 1) : 0; // dirección de avance respecto al morro
 
     // Superficie por eje
-    const gripOf = (o) => { const s = map.surface(this.x + sy * o, this.z + cy * o); return s === ROAD ? 1 : s === KERB ? 0.95 : 0.62; };
+    const gripOf = (o) => { const s = map.surface(this.x + sy * o, this.z + cy * o, this.y); return s === ROAD ? 1 : s === KERB ? 0.95 : s === PARK ? 0.84 : 0.62; };
     const gF = gripOf(A), gR = gripOf(-B); this.offroad = (gF < 0.8 ? 0.5 : 0) + (gR < 0.8 ? 0.5 : 0);
 
     // Marcha atrás: sólo tras quedar detenido un instante con el freno pisado
@@ -103,18 +103,19 @@ export class Car {
       const f = Math.min(this.brake * 13 * (gF * 0.6 + gR * 0.4), speed / dt);
       af -= f * vf / speed; as -= f * vs / speed;
     }
-    this.r = clamp(this.r + M * dt, -3.4, 3.4);
-    if (speed < 3) this.r += (vf * Math.tan(this.steer) / BASE - this.r) * Math.min(1, 10 * dt) * (1 - low);
+    this.r = clamp(this.r + (this.air ? 0 : M * dt), -3.4, 3.4);
+    if (speed < 3 && !this.air) this.r += (vf * Math.tan(this.steer) / BASE - this.r) * Math.min(1, 10 * dt) * (1 - low);
 
-    // Pendiente
-    const e = 0.8, gx = (map.height(this.x + e, this.z) - map.height(this.x - e, this.z)) / (2 * e), gz = (map.height(this.x, this.z + e) - map.height(this.x, this.z - e)) / (2 * e);
+    if (this.air) { af = as = 0; } // en el aire las llantas no mandan
+    // Pendiente (en la ciudad, el borde de una losa no cuenta como pendiente)
+    const e = 0.8, hy = (x, z) => { const h = map.height(x, z, this.y); return map.deep && (this.air || Math.abs(h - this.y) > .5) ? this.y : h; }, gx = (hy(this.x + e, this.z) - hy(this.x - e, this.z)) / (2 * e), gz = (hy(this.x, this.z + e) - hy(this.x, this.z - e)) / (2 * e);
     this.vx += (af * sy + as * cy - G * 0.8 * clamp(gx, -0.5, 0.5)) * dt; this.vz += (af * cy - as * sy - G * 0.8 * clamp(gz, -0.5, 0.5)) * dt;
     if (speed < 0.5 && !this.throttle && !this.reverse) { this.vx *= 1 - 8 * dt; this.vz *= 1 - 8 * dt; }
     if (speed < 2) { const l = (this.vx * cy - this.vz * sy) * 6 * dt; this.vx -= l * cy; this.vz += l * sy; }
 
     this.yaw = wrap(this.yaw + this.r * dt); this.x += this.vx * dt; this.z += this.vz * dt;
     this.#collide();
-    this.y = map.height(this.x, this.z);
+    if (map.deep) this.#vertical(dt, speed); else this.y = map.height(this.x, this.z);
 
     // Estado derivado para cámara, sonido, efectos y puntaje
     this.ax += (af - this.ax) * Math.min(1, 9 * dt); this.ay += (as - this.ay) * Math.min(1, 9 * dt);
@@ -126,6 +127,14 @@ export class Car {
     this.wheelAng += (this.hand > 0.6 ? 0 : (vf + this.spin * 12) / 0.31) * dt;
     const g0 = GEARS[this.gear - 1] * 0.55, tgt = clamp((ratio - g0) / (GEARS[this.gear] - g0) * 0.8 + 0.18 + this.spin * 0.22 + (speed < 3 ? this.throttle * 0.3 : 0), 0.14, 1);
     this.rpm += (tgt - this.rpm) * Math.min(1, 11 * dt);
+  }
+  // Ciudad por niveles: el auto sigue el piso y, si el piso se acaba, vuela y cae
+  #vertical(dt, speed) {
+    const g = this.map.height(this.x, this.z, this.y), gap = this.y - g;
+    if (!this.air && gap <= .03 + speed * dt * .5) { this.vy += ((g - this.y) / dt - this.vy) * Math.min(1, 30 * dt); this.y = g; return; }
+    if (!this.air) { this.air = true; this.vy = clamp(this.vy, -5, 6); }
+    this.vy -= G * 1.25 * dt; this.y += this.vy * dt;
+    if (this.y <= g) { this.y = g; this.air = false; this.land = Math.max(this.land, -this.vy); this.vy = 0; }
   }
   // Entrada, mantenimiento y salida del drift, y ángulo que busca el auto
   #driftState(dt, beta, vf, speed) {
@@ -148,10 +157,10 @@ export class Car {
   #collide() {
     const R = 0.98, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), map = this.map;
     for (const o of [1.35, -1.35]) {
-      const px = this.x + sy * o, pz = this.z + cy * o, d = map.dist(px, pz);
+      const px = this.x + sy * o, pz = this.z + cy * o, y = this.y, d = map.dist(px, pz, y);
       if (d >= R) continue;
-      const e = 0.6; let nx = map.dist(px + e, pz) - map.dist(px - e, pz), nz = map.dist(px, pz + e) - map.dist(px, pz - e), l = Math.hypot(nx, nz);
-      if (l < 0.05) { nx = -this.vx; nz = -this.vz; l = Math.hypot(nx, nz) || 1; }
+      const e = map.deep ? 0.1 : 0.6; let nx = map.dist(px + e, pz, y) - map.dist(px - e, pz, y), nz = map.dist(px, pz + e, y) - map.dist(px, pz - e, y), l = Math.hypot(nx, nz);
+      if (l < (map.deep ? 0.01 : 0.05)) { nx = -this.vx; nz = -this.vz; l = Math.hypot(nx, nz) || 1; }
       nx /= l; nz /= l;
       this.x += nx * (R - d); this.z += nz * (R - d);
       const rx = px - this.x, rz = pz - this.z, vx = this.vx + this.r * rz, vz = this.vz - this.r * rx, vn = vx * nx + vz * nz;
