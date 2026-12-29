@@ -3,27 +3,37 @@
   {
    "who": "Chucho",
    "t": "Seis años lleva este Miata bajo esa lona. No lo vendí. No pude.",
-   "p": "habla"
+   "p": "habla",
+   "f": "prologo-0",
+   "d": 5.67
   },
   {
    "who": "Chucho",
    "t": "Era de tu hermano. De Nico. En este puerto aprendió a derrapar, de madrugada, cuando nadie miraba.",
-   "p": "habla"
+   "p": "habla",
+   "f": "prologo-1",
+   "d": 7.18
   },
   {
    "who": "Chucho",
    "t": "Una noche subió al Monte Sakura a correr... y no volvió. Encontraron el casco. A él, nunca.",
-   "p": "triste"
+   "p": "triste",
+   "f": "prologo-2",
+   "d": 8.12
   },
   {
    "who": "Chucho",
    "t": "Si quieres saber qué pasó, nadie te lo va a contar gratis. En la calle, las respuestas se ganan.",
-   "p": "habla"
+   "p": "habla",
+   "f": "prologo-3",
+   "d": 7.05
   },
   {
    "who": "Chucho",
    "t": "Toma las llaves. Y vuelve. Tú sí vuelve.",
-   "p": "triste"
+   "p": "triste",
+   "f": "prologo-4",
+   "d": 4.34
   }
  ],
  "1-2": [
@@ -155,56 +165,72 @@
   {
    "who": "Chucho",
    "t": "¡Ahora! ¡Dale, dale, dale!",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-salida-0",
+   "d": 2.01
   }
  ],
  "r-primero": [
   {
    "who": "Chucho",
    "t": "¡Eso! ¡Vas adelante! ¡No mires atrás!",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-primero-0",
+   "d": 3.08
   }
  ],
  "r-pasaron": [
   {
    "who": "Chucho",
    "t": "¡Te pasaron! Calma... todavía hay pista.",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-pasaron-0",
+   "d": 3.24
   }
  ],
  "r-drift": [
   {
    "who": "Chucho",
    "t": "¡Ay, qué belleza de derrape!",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-drift-0",
+   "d": 1.72
   }
  ],
  "r-golpe": [
   {
    "who": "Chucho",
    "t": "¡Cuidado con la pared!",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-golpe-0",
+   "d": 1.15
   }
  ],
  "r-ultima": [
   {
    "who": "Chucho",
    "t": "¡Última vuelta! ¡Con el corazón!",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-ultima-0",
+   "d": 2.3
   }
  ],
  "r-gana": [
   {
    "who": "Chucho",
    "t": "¡Ganaste! ¡Carajo, ganaste!",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-gana-0",
+   "d": 2.64
   }
  ],
  "r-pierde": [
   {
    "who": "Chucho",
    "t": "No pasa nada. Respira. Vamos otra vez.",
-   "p": "habla"
+   "p": "habla",
+   "f": "r-pierde-0",
+   "d": 4
   }
  ],
  "1-4": [
