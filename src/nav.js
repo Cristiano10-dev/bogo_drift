@@ -31,12 +31,14 @@ export class Nav {
     { const r = R[Math.max(a, b) - 1], e = out.at(-1), m = r && at(r, 0, 0, r.y1); if (r && e) out.push(g.swap ? { x: m.x, z: e.z, y: r.y1 } : { x: e.x, z: m.z, y: r.y1 }); } // al centro del piso, lejos del hueco de la rampa
     return b < a ? out.reverse() : out;
   }
+  // Vía elevada sin salida propia al piso: se busca la rampa más cercana que baja desde ella
+  #exit(dk, P, run) { let best = null; for (const u of this.map.vias.decks) { if (u === dk.v || u.path.at(-1).y > .3) continue; const s = u.path[0]; let j = -1, m = dk.v.half + 6; P.forEach((p, i) => { const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < m && Math.abs(p.y - s.y) < 1.5) { m = d; j = i; } }); if (j < 0) continue; const loop = Math.hypot(P[0].x - P.at(-1).x, P[0].z - P.at(-1).z) < 8; for (const d of [1, -1]) { const w = []; for (let i = dk.i, n = 0; n < P.length; n++, i += d) { if (loop) i = (i + P.length) % P.length; if (!P[i]) break; w.push(P[i]); if (i === j) { const q = [...w, ...u.path.slice(2)]; if (!best || q.length < best.length) best = q; break; } } } } return best; }
   route(a, b) {
     const out = [{ ...a }], ga = this.#garage(a), gb = this.#garage(b), fl = (g, p) => Math.min(g.n, Math.round(p.y / FLOOR)); let s = a;
     if (ga && ga === gb) { out.push(...this.#climb(ga, fl(ga, a), fl(gb, b)), b); return measure(out); }
     if (ga) { const c = this.#climb(ga, fl(ga, a), 0); out.push(...c); s = c.at(-1) ?? a; }
     // Si se está sobre un puente, primero se sigue hasta donde toca el piso
-    const dk = this.map.vias?.deckAt(s.x, s.z, s.y ?? 0); if (dk) { const P = dk.v.path, run = (d) => { const q = []; for (let i = dk.i + (d > 0 ? 1 : 0); P[i]; i += d) q.push(P[i]); return q; }, o = [run(1), run(-1)].filter((q) => q.length && q.at(-1).y < .3).sort((p, q) => p.length - q.length)[0]; if (o) { out.push(...o.filter((_, i) => i % 2 === 0 || i === o.length - 1)); s = { ...o.at(-1), y: 0 }; } }
+    const dk = this.map.vias?.deckAt(s.x, s.z, s.y ?? 0); if (dk) { const P = dk.v.path, run = (d) => { const q = []; for (let i = dk.i + (d > 0 ? 1 : 0); P[i]; i += d) q.push(P[i]); return q; }, o = [run(1), run(-1)].filter((q) => q.length && q.at(-1).y < .3).sort((p, q) => p.length - q.length)[0] ?? this.#exit(dk, P, run); if (o) { out.push(...o.filter((_, i) => i % 2 === 0 || i === o.length - 1)); s = { ...o.at(-1), y: 0 }; } }
     const { path: PATH, edge: EDGE, near } = this.map.hill, gate = { x: EDGE - 8, z: this.map.hill.gate, y: 0 }, hill = (p) => p.x > EDGE + 1, idx = (p) => near(p.x, p.z)?.i ?? (Math.hypot(p.x - PATH[0].x, p.z - PATH[0].z) < 60 ? 0 : PATH.length - 2), pts = (i, j) => { const q = []; for (let k = i; i < j ? k <= j : k >= j; k += i < j ? 1 : -1) if (k % 3 === 0 && PATH[k].x > EDGE) q.push(PATH[k]); return q; };
     if (hill(a) && hill(b)) { out.push(...pts(idx(a), idx(b)), b); return measure(out); }
     if (hill(a)) { out.push(...pts(idx(a), 0)); s = gate; }

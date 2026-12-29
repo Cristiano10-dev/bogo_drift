@@ -39,6 +39,7 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - **Ranking de duelos** (`T`): no hay servidor propio. Cada equipo guarda una copia, las copias se combinan al encontrarse y cada piloto deja su fila (apodo, ganados y perdidos) retenida en los relevos MQTT públicos (`src/ranking.js`). Es para jugar entre amigos: esos relevos pueden borrar datos y nadie verifica los resultados.
   - **Ítems**: drift x2 (60 s), drift x3 (25 s), turbo, escudo y puntos (`src/items.js`).
   - **Bogo** se rehízo con avenidas curvas, seis glorietas, seis puentes y dos orejas, y es cuatro veces más grande. El trazado está en `src/cities/bogo.js` y el motor de vías en `src/vias.js`.
+  - **Medellín** (río curvo con puentes, metro elevado, arcos de Punto Cero) y **Tokio** (autopista elevada Shuto C1 en anillo con tres salidas, cruce de Shibuya) también son de avenidas curvas.
   - **Los Ángeles** (Cuatro Niveles, río de concreto, pista de Long Beach y Mulholland Drive) y **Dubái** (Sheikh Zayed, El Marco, dunas y Jebel Jais) usan el mismo motor.
   - **Medellín y Tokio**: en cada salida el juego pregunta si quieres viajar y, si aceptas, se maneja por una carretera hasta la otra ciudad.
   - **Público** en calles, tribunas, curvas y ventanas (`src/crowd.js`) y **repeticiones** tras un choque fuerte o un drift de más de 8.000 puntos (`src/replay.js`; se apagan en Ayuda de drift).
@@ -73,5 +74,7 @@ El resto son de sus autores en Sketchfab (lista completa con licencias en `src/d
 2. En **Actions → Publicar en GitHub Pages**, pulsa **Run workflow**. Después se publica solo con cada push a la rama principal.
 
 Skyline R34, RX-7 FD, RX-7 FC, Silvia S14, 911 Turbo, NSX, MX-5, Civic, Impreza, Challenger y Cedric (todos CC BY 4.0) se tomaron de las versiones ya adaptadas en [shahidfoy/TheOpenSpace](https://github.com/shahidfoy/TheOpenSpace) (`public/cars`) y se volvieron a optimizar con `tools/prep-car.mjs`. Las marcas y nombres pertenecen a sus fabricantes; el juego no tiene relación con ellos.
+
+Los 22 autos agregados después (Chaser, R33, Evolution III y X, GR Supra, R35 Nismo, M3 G80, Camaro ZL1, Aventador y otros) son CC BY 4.0, salvo el Datsun 240K y el 911 Carrera 4S, que son CC BY-SA 4.0: sus versiones adaptadas en `public/models` conservan esa misma licencia.
 
 Los BMW, el Lancer Evolution VI, el 911 RWB, el Camaro, el Mustang, el Charger, el F40, el Corvette, el R34 Bayside y el Datsun 100A son CC BY 4.0. Autor y enlace de cada uno están en `src/data.js` y en Créditos.

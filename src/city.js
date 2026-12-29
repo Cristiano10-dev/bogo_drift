@@ -44,7 +44,7 @@ export class CityMap {
   }
   // Fracción del trayecto libre de paredes, para que la cámara no quede detrás de un muro (columnas y árboles no cuentan)
   sight(x0, y0, z0, x1, y1, z1) {
-    for (let k = 3; k <= 12; k++) { const t = k / 12, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t; for (const s of this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (s.k !== 'columna' && s.k !== 'pilar' && !(s.t === 'cyl' && s.r < 1) && y > s.y0 - .2 && y < s.y1 + .2 && sd(s, x, z) < .3) return Math.max(.3, (k - 1) / 12); }
+    for (let k = 3; k <= 12; k++) { const t = k / 12, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = z0 + (z1 - z0) * t; if (this.vias?.over(x, z).some((q) => q.d < q.v.half + .35 && y < q.y + (q.d > q.v.half - .5 ? 1.1 : 0) && (q.y < 4.6 || y > q.y - 1.4))) return Math.max(.3, (k - 1) / 12); for (const s of this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) if (s.k !== 'columna' && s.k !== 'pilar' && !(s.t === 'cyl' && s.r < 1) && y > s.y0 - .2 && y < s.y1 + .2 && sd(s, x, z) < .3) return Math.max(.3, (k - 1) / 12); }
     return 1;
   }
   surface(x, z, y = 0) {
