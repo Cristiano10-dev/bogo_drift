@@ -43,7 +43,7 @@ export class Remote {
 }
 
 export class Net {
-  // on: { room(), start(msg), closed(texto) }
+  // on: { room(), start(msg), closed(texto) } y en la ciudad { direct(de, msg), news(de, msg), left(id) }
   constructor(on) { this.on = on; this.reset(); }
   reset() { this.peer = null; this.hubs = []; this.code = ''; this.host = false; this.me = null; this.players = []; this.remotes = new Map(); this.conns = new Map(); this.seq = 0; this.track = null; this.mode = null; this.race = null; this.city = false; }
   get online() { return this.city && this.hubs.length > 0; }
@@ -113,9 +113,13 @@ export class Net {
       const name = cleanName(m.n), car = okCar(m.c); if (p && p.name === name && p.car === car) { this.remotes.get(id).seen = now; return; } if (!p && this.players.length > CROWD) return;
       if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car }); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
     }
-    const r = this.remotes.get(id), s = r && unpack(m.s); if (!s || Math.abs(s.x) > 400 || Math.abs(s.z) > 400 || Math.abs(s.y) > 60) return; r.slow = true; r.seen = now; r.push(s, now);
+    if (m.to !== undefined) { if (m.to === this.me && p) this.on.direct(id, m.k); return; }
+    if (m.w) { if (p && typeof m.w === 'object') this.on.news(id, m.w); return; }
+    const r = this.remotes.get(id), s = r && unpack(m.s); if (!s || Math.abs(s.x) > 1200 || Math.abs(s.z) > 1200 || Math.abs(s.y) > 250) return; r.slow = true; r.seen = now; r.push(s, now);
   }
-  #left(id) { this.players = this.players.filter((q) => q.id !== id); this.#remotes(); this.on.room(); }
+  tell(to, k) { if (this.city) this.#cast({ to, k }); }
+  shout(w) { if (this.city) this.#cast({ w }); }
+  #left(id) { this.on.left(id); this.players = this.players.filter((q) => q.id !== id); this.#remotes(); this.on.room(); }
   #street(car, live, total) { // 10 estados por segundo, presencia cada 2,5 s y limpieza de quien se fue sin avisar
     const now = performance.now(); if (this.tick++ & 1) return; this.#cast({ s: pack(++this.seq, now, car, live, total) }); if (now - this.said > 2500) this.#hello();
     for (const r of [...this.remotes.values()]) if (now - (r.seen ?? now) > 8000) this.#left(r.id);

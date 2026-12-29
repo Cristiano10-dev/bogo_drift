@@ -26,9 +26,10 @@ export class DriftScore {
     this.mult = Math.min(RULES.maxMult, 1 + this.time * 0.35 + this.links * 0.5);
     this.wall = s.wall < 1.9;
     const byAngle = 0.5 + 1.7 * Math.min(1, (deg - RULES.minAngle) / 42), bySpeed = Math.min(2.2, s.speed / 15);
-    this.points += 130 * byAngle * bySpeed * this.mult * (this.wall ? 1.5 : 1) * dt;
+    this.points += (s.boost ?? 1) * 130 * byAngle * bySpeed * this.mult * (this.wall ? 1.5 : 1) * dt;
     return ev;
   }
+  bonus(n) { this.total += n; }
   finish(reason = 'fin') {
     if (!this.active) return null;
     const points = Math.round(this.points), ev = { type: 'end', reason, points, time: this.time, maxAngle: this.maxAngle, mult: this.mult, grade: gradeOf(points), counted: points >= RULES.minPoints };

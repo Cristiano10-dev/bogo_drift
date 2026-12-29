@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bogo Drift</title>
-<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, y suma 8 pistas y 37 autos. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 37 autos. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14181d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
@@ -42,7 +42,8 @@
 
 <div id="hud" aria-hidden="true">
   <div class="total"><span>Total</span><b id="total">0</b><small id="bestLine"></small><ol id="board"></ol></div>
-  <div id="tags"></div><b id="count"></b>
+  <div id="tags"></div><ol id="news"></ol><ul id="fx"></ul>
+  <div id="goal" hidden><i id="goalArrow">▲</i><p><b id="goalName"></b><span id="goalInfo"></span></p></div><b id="count"></b>
   <div class="clock"><span id="clock"></span><small id="lap"></small></div>
   <div class="live" id="live">
     <b id="pts">0</b>
@@ -59,6 +60,7 @@
   <div class="tl"><button data-k="left" aria-label="Izquierda">‹</button><button data-k="right" aria-label="Derecha">›</button></div>
   <div class="tr"><button data-k="hand">Mano</button><button data-k="brake">Freno</button><button data-k="gas">Gas</button></div>
 </div>
+<div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
 <dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>

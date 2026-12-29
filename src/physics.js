@@ -18,7 +18,7 @@ export const ASSIST = { full: { counter: 1, angle: 1, speed: 1 }, manual: { coun
 export class Car {
   constructor(spec, map, assist = ASSIST.full) { this.spec = spec; this.map = map; this.assist = assist; this.reset(0, 0, 0); }
   reset(x, z, yaw, y = 0) {
-    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, stopT: 0, drift: 0, on: false, target: 0, hold: 0, push: 0, vy: 0, air: false, land: 0 });
+    Object.assign(this, { x, z, yaw, vx: 0, vz: 0, r: 0, steer: 0, steerIn: 0, throttle: 0, brake: 0, hand: 0, spin: 0, gear: 1, shift: 0, rpm: 0.15, ax: 0, ay: 0, beta: 0, speed: 0, vf: 0, vs: 0, slide: 0, hit: 0, wheelAng: 0, slipF: 0, slipR: 0, offroad: 0, reverse: false, stopT: 0, drift: 0, on: false, target: 0, hold: 0, push: 0, vy: 0, air: false, land: 0, turbo: false });
     this.y = this.map.height(x, z, y);
   }
   // input: { steer: -1(der)..1(izq), throttle, brake, hand }
@@ -82,6 +82,7 @@ export class Car {
     const vdir = Math.sign(vf) * clamp(Math.abs(vf) / 0.5, 0, 1);
     let Fx = drive * (0.55 + 0.45 * gR) - vdir * this.hand * (3.4 + 4.6 * (1 - Math.max(D, Math.min(1, Math.abs(this.steerIn) * 2)))) - vf * 0.012 * (1 + this.offroad * 9) - vdir * (0.14 + this.offroad * 1.3) - (this.throttle < 0.05 ? vdir * 0.9 : 0);
 
+    if (this.turbo && !this.reverse) Fx += this.throttle * 7.5 * clamp(1.35 - ratio, 0, 1); // ítem de turbo
     const cs = Math.cos(this.steer), ss = Math.sin(this.steer), g = Math.min(gF, gR);
     let af = Fx - Fyf * ss, as = Fyf * cs + Fyr;
     let M = (A * Fyf * cs - B * Fyr) / INERTIA * S.turn - this.r * 0.9 * fast;

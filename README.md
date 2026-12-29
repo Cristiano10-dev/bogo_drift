@@ -33,6 +33,9 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
 ## Modos y ayudas
 
 - **Libre** es **Bogo**, una ciudad abierta inspirada en Bogotá: siempre en línea, con un auto al azar en cada entrada (o el que elijas en el menú) y punto de encuentro en la Plaza de Bolívar. Tiene tres edificios a los que se sube por rampas (parqueadero, centro comercial y una obra con salto desde la azotea), parques, plaza de toros y La Candelaria.
+  - **Vía a La Calera**: ascenso de 1,4 km con curvas de herradura hasta el mirador (`src/calera.js`). Se entra por la Avenida Circunvalar.
+  - **Duelos**: cerca de otro piloto, `E` lo reta y `Q` rechaza o abandona. Gana quien llegue primero a la meta y el resultado se anuncia a toda la ciudad (`src/duel.js`).
+  - **Ítems**: drift x2 (60 s), drift x3 (25 s), turbo, escudo y puntos (`src/items.js`).
   - `src/city.js` es el plano: de ahí salen la física por niveles y el modelo (`node tools/make-bogo.mjs` genera `public/tracks/bogo.glb`). Si cambias el plano, vuelve a generar el GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.
   - Solo en Libre los autos chocan entre sí (`touch` en `src/race.js`): cada equipo mueve solo el suyo. Al aparecer hay 2,5 s en que se atraviesan, con el nombre atenuado.

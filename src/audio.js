@@ -30,6 +30,8 @@ export class Sound {
   burst(f, v, len, type = 'lowpass') {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f * .4, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + len);
   }
+  // Aviso corto de notas: ítems, retos y resultados
+  chime(notes, type = 'triangle', v = .2, gap = .08) { if (!this.ctx) return; const c = this.ctx; notes.forEach((n, i) => { const t = c.currentTime + i * gap, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = 440 * 2 ** (n / 12); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(this.out); o.start(t); o.stop(t + .32); }); }
   crash(v) { this.burst(300 + v * 40, Math.min(1.2, .3 + v * .08), .35); }
   bank(points) {
     if (!this.ctx) return; const c = this.ctx, n = Math.min(5, 2 + (points / 6000 | 0));

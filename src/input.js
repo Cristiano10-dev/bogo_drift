@@ -26,7 +26,7 @@ export class Input {
     if (g) {
       const x = g.axes[0] || 0, dz = Math.abs(x) < .12 ? 0 : (Math.abs(x) - .12) / .88 * Math.sign(x), b = (i) => g.buttons[i]?.value || 0;
       if (dz) out.steer = -dz; out.throttle = Math.max(out.throttle, b(7)); out.brake = Math.max(out.brake, b(6)); out.hand = Math.max(out.hand, b(0), b(5));
-      for (const [i, c] of [[9, 'Escape'], [3, 'KeyR'], [2, 'KeyC']]) { if (b(i) && !this.pad[i]) this.on(c); this.pad[i] = b(i); }
+      for (const [i, c] of [[9, 'Escape'], [3, 'KeyR'], [2, 'KeyC'], [1, 'KeyE'], [13, 'KeyQ']]) { if (b(i) && !this.pad[i]) this.on(c); this.pad[i] = b(i); }
     }
     return out;
   }

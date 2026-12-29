@@ -148,3 +148,16 @@ body[data-city=on] #trackBtn{grid-template-columns:1fr}
 .dado{display:grid;place-items:center;aspect-ratio:2;font-style:normal;font-weight:900;font-size:64px;font-stretch:150%;color:#f0381b}
 @media (max-width:860px){body[data-city=on] .pista{display:none}}
 @media (max-height:520px){.auto small{display:none}.fila{padding:6px 12px}.fila img{height:26px}}
+
+/* Duelos, noticias de la ciudad e ítems */
+#duel{position:fixed;left:50%;bottom:calc(104px + var(--safe-b));transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;max-width:min(92vw,560px);padding:12px 14px 12px 20px;border-radius:18px;background:#0d1116d1;color:var(--bone);font-weight:700;z-index:3}#duel p{text-wrap:balance}
+#duel button{min-height:44px;padding:0 18px;border-radius:12px;font-weight:800;background:#ffffff26}#duelYes{background:var(--hot)!important}body:not([data-screen=play]) #duel{display:none}
+#news{list-style:none;padding:0;top:calc(98px + var(--safe-t));right:calc(22px + var(--safe-r));width:min(38vw,340px);display:grid;gap:6px;justify-items:end}
+#news li{background:#0d1116c7;border-radius:12px;padding:8px 13px;font-weight:700;font-size:15px;line-height:1.25;text-shadow:none;animation:nota .3s both}#news li.hot{background:var(--hot)}#news li.bad{background:#5b2a22}@keyframes nota{from{opacity:0;transform:translateX(30px)}}
+#goal{top:calc(16px + var(--safe-t));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:#0d1116c7;border-radius:16px;padding:8px 18px 8px 12px;text-shadow:none;max-width:44vw}#goal i{font-style:normal;font-size:30px;line-height:1;color:var(--hot);width:36px;text-align:center}#goal b{display:block;font-weight:850;line-height:1.1}#goal span{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#fx{list-style:none;padding:0;left:calc(214px + var(--safe-l));bottom:calc(22px + var(--safe-b));display:grid;gap:6px}#fx li{position:relative;overflow:hidden;background:#0d1116c7;border-radius:10px;padding:7px 12px 10px;font-weight:800;font-size:15px;text-shadow:none;white-space:nowrap}#fx li::after{content:'';position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--c);transform-origin:0 0;transform:scaleX(var(--p))}
+body:has(#duel:not([hidden])) #hint{opacity:0!important}
+@media (max-width:860px){#fx{left:calc(150px + var(--safe-l))}#fx li,#news li{font-size:13px;padding:6px 10px 8px}#news{width:46vw}}
+body.touch #fx{left:calc(16px + var(--safe-l));bottom:calc(136px + var(--safe-b));grid-auto-flow:column}body.touch #news{top:calc(150px + var(--safe-t))}
+@media (max-height:520px){body.touch #duel{bottom:calc(16px + var(--safe-b));max-width:calc(100vw - 480px);padding:10px 14px;font-size:15px;line-height:1.25}#goal{left:43%;max-width:31vw;padding:6px 12px 6px 6px}#goal b{font-size:14px}#goal span{font-size:12px}}
+@media (max-width:560px){.clock{font-size:20px}.clock small{font-size:13px}body.touch #board{display:none}body.touch #duel{bottom:calc(176px + var(--safe-b));width:92vw}body.touch #news{top:auto;bottom:calc(262px + var(--safe-b));right:4vw;width:92vw;justify-items:center}#goal{top:calc(214px + var(--safe-t));width:max-content;max-width:92vw}body:has(#goal:not([hidden])) .live{top:calc(286px + var(--safe-t))}}
