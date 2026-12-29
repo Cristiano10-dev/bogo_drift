@@ -28,6 +28,8 @@ const lit = (m, day, sunset, night) => { m.userData.lit = { day, sunset, night }
 const wall = (o) => lit(new THREE.MeshLambertMaterial({ name: o.name, map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.emissiveMap }), 0, .5, 1);
 const CITY_MAT = {
   f_ladrillo: wall, f_gris: wall, f_vidrio: wall,
+  f_neon: (o) => { const m = wall(o); m.userData.lit.night = 1.25; return m; },
+  aviso: (o) => lit(new THREE.MeshBasicMaterial({ name: 'aviso', map: o.map, vertexColors: true, toneMapped: false }), .8, 1.05, 1.5),
   sign: (o) => lit(new THREE.MeshLambertMaterial({ name: 'sign', map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.emissiveMap }), .15, .4, .75),
   lit: () => lit(new THREE.MeshLambertMaterial({ name: 'lit', vertexColors: true, emissive: '#ffb765' }), 0, .45, .95),
   noche: () => lit(new THREE.MeshBasicMaterial({ name: 'noche', vertexColors: true, toneMapped: false }), .45, .9, 1.35),
@@ -69,9 +71,11 @@ export class World {
     if (this.slow > 40 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); }
     if (this.fast > 900 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.fast = 0; this.resize(); }
   }
-  async setTrack(T, onBytes) {
-    if (!this.tracks.has(T.id)) {
-      const [map, buf] = await Promise.all([T.city ? new CityMap() : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.id}.glb`, onBytes)]);
+  // Descarga y prepara un mapa sin mostrarlo: sirve para adelantar la ciudad a la que se va
+  load(T, onBytes) { if (!this.tracks.has(T.id)) this.tracks.set(T.id, this.#build(T, onBytes).catch((e) => { this.tracks.delete(T.id); throw e; })); return this.tracks.get(T.id); }
+  async #build(T, onBytes) {
+    {
+      const [map, buf] = await Promise.all([T.city ? new CityMap(T.id) : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.glb ?? T.id}.glb`, onBytes)]);
       const g = await parse(buf), aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
       g.traverse((m) => {
         if (!m.isMesh) return;
@@ -84,11 +88,15 @@ export class World {
           if (T.baked) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
         }
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
+        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche|aviso)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
-      this.tracks.set(T.id, { group: g, map, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
+      return ({ group: g, map, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
     }
-    const t = this.tracks.get(T.id);
+  }
+  async setTrack(T, onBytes) {
+    const t = await this.load(T, onBytes); this.tracks.delete(T.id); this.tracks.set(T.id, Promise.resolve(t));
+    // Se conservan los tres mapas más recientes; los demás liberan memoria
+    for (const [id, q] of [...this.tracks].slice(0, -3)) { this.tracks.delete(id); q.then(({ group }) => group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.emissiveMap?.dispose(); m.material.dispose(); } })).catch(() => {}); }
     if (this.track) this.scene.remove(this.track.group);
     this.track = t; this.scene.add(t.group);
     this.light(T, this.ambience); return t.map;

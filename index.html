@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bogo Drift</title>
-<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 37 autos. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, unida por carretera con Medellín y Tokio, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 37 autos. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14181d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
@@ -62,6 +62,8 @@
 </div>
 <button id="camBtn" aria-label="Cambiar cámara">Cámara</button>
 <button id="mapBtn" aria-label="Abrir el mapa de la ciudad"><span>Mapa</span></button>
+<div id="trip" role="alertdialog" aria-labelledby="tripText" hidden><p id="tripText"></p><small id="tripNote"></small><div><button id="tripYes"></button><button id="tripNo"></button></div></div>
+<div id="rep" role="status"><b>Repetición</b><p id="repText"></p><small>Toca o pulsa cualquier tecla para seguir</small></div>
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
@@ -75,6 +77,7 @@
   <div id="assist" class="trio"></div><p id="assistNote" class="note"></p>
   <div id="sliders"></div>
   <h2>Ambiente</h2><div id="amb" class="trio"></div>
+  <h2>Repeticiones en Libre</h2><p class="note" style="min-height:0;margin:0 0 12px">Después de un choque fuerte o un drift de más de 8.000 puntos.</p><div id="repSet" class="trio"></div>
   <div class="row"><button class="main" id="setupClose">Listo</button></div></dialog>
 <dialog id="onlineBox"><h2>Sala privada</h2>
   <form id="onlineForm" novalidate>

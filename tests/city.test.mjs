@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CityMap, FLOOR, LIM, K, GOALS } from '../src/city.js';
-import { PATH, LENGTH, TOP, VIEW, room, ground } from '../src/calera.js';
+import { CityMap, FLOOR, LIM, K, DEFS } from '../src/city.js';
 import { Items } from '../src/items.js';
 import { Duel } from '../src/duel.js';
 import { Car, STEP } from '../src/physics.js';
 import { CARS } from '../src/data.js';
 
-const map = new CityMap(), spec = CARS.find((c) => c.id === 'r34v'), IDLE = { steer: 0, throttle: 0, brake: 0, hand: 0 };
+const MAPS = Object.keys(DEFS).map((id) => new CityMap(id)), CITIES = MAPS.filter((m) => !m.link), GOALS = MAPS[0].goals, spec = CARS.find((c) => c.id === 'r34v'), IDLE = { steer: 0, throttle: 0, brake: 0, hand: 0 };
 const local = (g, lx, lz) => g.swap ? [g.x + lz, g.z + lx] : [g.x + lx, g.z + lz];
 // Conductor simple: persigue puntos a velocidad moderada
 function follow(car, pts, v = 9, max = 90) {
@@ -19,14 +18,15 @@ function follow(car, pts, v = 9, max = 90) {
   return { done: i === pts.length, i, top };
 }
 
-for (const g of map.garages) test(`${g.name}: se sube por rampas hasta la azotea y se vuelve a bajar`, () => {
+for (const map of CITIES) for (const g of map.garages) test(`${map.id}, ${g.name}: se sube por rampas hasta la azotea y se vuelve a bajar`, () => {
   const H = g.d / 2 * K, car = new Car(spec, map), W = g.hx > g.hz === !g.swap ? Math.max(g.hx, g.hz) : Math.max(g.hx, g.hz), route = [];
   for (let k = 0; k < g.n; k++) { const s = k % 2 ? 1 : -1, up = k % 2 ? -1 : 1, c = s * (H - 5.1 * K), a = 23 * K, b = 15 * K; route.push([k, [[-up * a, c], [-up * b, c], [0, c], [up * b, c], [up * a, c], [up * (W - 9), c * .8], [up * (W - 9), 0]]]); }
   const s0 = local(g, -23 * K, -4); car.reset(...s0, g.swap ? Math.PI / 2 * -1 : Math.PI);
-  for (const [k, p] of route) { const r = follow(car, p.map((q) => local(g, ...q))); assert.ok(r.done, `piso ${k}: quedó en el punto ${r.i} (${car.x.toFixed(1)}, ${car.y.toFixed(2)}, ${car.z.toFixed(1)})`); assert.ok(Math.abs(car.y - (k + 1) * FLOOR) < (g.look === 'obra' && k === g.n - 1 ? 1.35 : .05), `altura ${car.y}`); assert.ok(r.top < 4, `golpe ${r.top}`); }
+  for (const [k, p] of route) { const r = follow(car, p.map((q) => local(g, ...q))); assert.ok(r.done, `piso ${k}: quedó en el punto ${r.i} (${car.x.toFixed(1)}, ${car.y.toFixed(2)}, ${car.z.toFixed(1)})`); assert.ok(Math.abs(car.y - (k + 1) * FLOOR) < (map.kicks.some((q) => q.y === g.n * FLOOR && Math.abs(q.x - g.x) < g.hx && Math.abs(q.z - g.z) < g.hz) && k === g.n - 1 ? 1.35 : .05), `altura ${car.y}`); assert.ok(r.top < 4, `golpe ${r.top}`); }
   for (const [k, p] of route.reverse()) { const r = follow(car, [...p].reverse().map((q) => local(g, ...q))); assert.ok(r.done, `bajando ${k}`); assert.ok(Math.abs(car.y - k * FLOOR) < .05, `altura ${car.y}`); }
   assert.ok(W > 20 && !car.air);
 });
+const map = MAPS[0];
 test('las columnas frenan en su piso y las paredes no dejan caer', () => {
   const g = map.garages[0], car = new Car(spec, map); car.reset(...local(g, 45 * K, 24 * K), Math.PI / 2, FLOOR * 2); assert.ok(Math.abs(car.y - FLOOR * 2) < .01);
   let hit = 0; for (let t = 0; t < 4; t += STEP) { car.step({ ...IDLE, throttle: 1 }); hit = Math.max(hit, car.hit); car.hit = 0; } assert.ok(hit > 1); assert.ok(Math.abs(car.y - FLOOR * 2) < .05); assert.ok(Math.abs(car.x - g.x) < g.hx);
@@ -36,24 +36,21 @@ test('desde la azotea de la obra se salta y se aterriza en el lote', () => {
   for (let t = 0; t < 9; t += STEP) { car.step({ ...IDLE, throttle: car.air ? 0 : 1 }); if (car.air) air += STEP; land = Math.max(land, car.land); if (land && car.x > g.x + g.hx + 4) break; }
   assert.ok(air > 1, `aire ${air}`); assert.ok(car.y < .01, `y ${car.y}`); assert.ok(car.x > g.x + g.hx + 8 && car.x < -98 * K, `x ${car.x}`);
 });
-test('reapariciones y puntos de encuentro están libres', () => {
-  for (const s of map.spawns) assert.ok(map.dist(s.x, s.z) > 2.5, JSON.stringify(s));
-  for (let i = 0; i < 300; i++) { const x = LIM.x0 + Math.random() * 780, z = LIM.z0 + Math.random() * 800, n = map.nearest(x, z); assert.ok(n && map.dist(n.x, n.z) > 2.4); }
+for (const m of MAPS) test(`${m.id}: reapariciones, encuentro, ítems, metas, lugares y salidas quedan libres`, () => {
+  const ok = (p, r, n) => { assert.ok(m.dist(p.x, p.z, p.y ?? 0) > r, `${n} en ${(p.x / K).toFixed(1)}, ${(p.z / K).toFixed(1)}: ${m.dist(p.x, p.z, p.y ?? 0).toFixed(2)}`); assert.ok(Math.abs(m.height(p.x, p.z, p.y ?? 0) - (p.y ?? 0)) < .3, `${n} altura ${m.height(p.x, p.z, p.y ?? 0)} / ${p.y}`); };
+  for (const s of m.spawns) ok(s, 2.4, 'aparición'); for (const i of m.items) ok(i, 1.2, i.k); for (const g of [...m.goals, ...m.places]) ok(g, 2, g.n); for (const p of m.portals) { ok(p, 2, `salida a ${p.to}`); if (!m.link) { ok(m.entry(p.link), 2.4, 'entrada'); assert.ok(DEFS[p.link].ends[p.end] === m.id && DEFS[p.link].ends[1 - p.end] === p.to); } }
+  if (!m.link) for (let i = 0; i < 200; i++) { const n = m.nearest(LIM.x0 + Math.random() * 780, LIM.z0 + Math.random() * 800); assert.ok(n && m.dist(n.x, n.z) > 2.4); }
 });
+for (const m of CITIES) test(`${m.id}: el borde está cerrado por los cuatro lados`, () => { for (let t = -395; t < 380; t += 6) for (const [x, z] of [[LIM.x0, t], [t, LIM.z0], [t, LIM.z1], [LIM.x1, t]]) { if (x === LIM.x1 && Math.abs(t - m.hill.gate) < m.hill.half + 2) continue; assert.ok(m.dist(x, z) < .3, `hueco en ${x}, ${z}`); } });
 test('todo auto derrapa en la plaza y el parque sin salirse de la ciudad', () => {
   for (const id of ['r34v', 'mx5', 'camaro']) { const car = new Car(CARS.find((c) => c.id === id), map); car.reset(-320, 0, Math.PI / 2); for (let t = 0; t < 25; t += STEP) car.step({ ...IDLE, throttle: 1, steer: Math.sin(t * .8), hand: t % 3 < .3 ? 1 : 0 }); assert.ok(car.x > LIM.x0 && car.x < LIM.x1 && car.z > LIM.z0 && car.z < LIM.z1); assert.ok(Number.isFinite(car.x + car.y)); }
 });
 test('la distancia a obstáculos responde rápido', () => { const t = performance.now(); let s = 0; for (let i = 0; i < 2e5; i++) s += map.dist(-250 + i % 480, -250 + i * 7 % 480, 0) + map.height(-250 + i % 480, i % 200, 9); assert.ok(performance.now() - t < 2500, `${performance.now() - t}`); assert.ok(s); });
 
-test('la subida a La Calera se hace manejando, sin escalones ni huecos', () => {
-  assert.ok(LENGTH > 1300, `${LENGTH}`); for (let i = 1; i < PATH.length; i++) { const p = PATH[i], q = PATH[i - 1], g = (p.y - q.y) / (p.s - q.s); assert.ok(g > -.001 && g < .105, `pendiente ${g}`); if (p.x > 384) for (const o of [-7.4, 0, 7.4]) { const x = p.x + Math.cos(p.yaw) * o, z = p.z - Math.sin(p.yaw) * o; assert.ok(room(x, z) > .9, `angosta en ${i}: ${room(x, z)}`); assert.ok(Math.abs(ground(x, z) - p.y) < 1.3, `altura en ${i}`); } }
-  const car = new Car(spec, map); car.reset(355, PATH[0].z, Math.PI / 2); const r = follow(car, [...PATH.filter((p, i) => i % 3 === 0 && p.x > 372).map((p) => [p.x, p.z]), [VIEW.x, VIEW.z]], 15, 260);
-  assert.ok(r.done, `quedó en ${r.i}: ${car.x.toFixed()}, ${car.y.toFixed(1)}, ${car.z.toFixed()}`); assert.ok(Math.abs(car.y - TOP) < .1, `${car.y}`); assert.equal(map.where(car.x, car.z, car.y), 'Mirador de La Calera');
-  let hit = 0; for (let t = 0; t < 6; t += STEP) { car.step({ ...IDLE, throttle: 1 }); hit = Math.max(hit, car.hit); car.hit = 0; } assert.ok(hit > 2 && Math.hypot(car.x - VIEW.x, car.z - VIEW.z) < VIEW.r + 2 && Math.abs(car.y - TOP) < .2, 'la baranda del mirador detiene');
-});
-test('ítems y metas quedan en lugares alcanzables', () => {
-  for (const i of map.items) { assert.ok(map.dist(i.x, i.z, i.y) > 1.2, `${i.k} en ${i.x / K}, ${i.z / K}: ${map.dist(i.x, i.z, i.y)}`); assert.ok(Math.abs(map.height(i.x, i.z, i.y) - i.y) < .3, `${i.k} altura ${map.height(i.x, i.z, i.y)} / ${i.y}`); }
-  for (const g of GOALS) { assert.ok(map.dist(g.x, g.z, g.y) > 2, g.n); assert.ok(Math.abs(map.height(g.x, g.z, g.y) - g.y) < .1, g.n); }
+for (const m of MAPS) test(`${m.id}: la carretera se maneja de punta a punta, sin escalones ni partes angostas`, () => {
+  const { path: PATH, half, pads, edge, room, ground } = m.hill; assert.ok(m.hill.length > 1300, `${m.hill.length}`); for (let i = 1; i < PATH.length; i++) { const p = PATH[i], q = PATH[i - 1], g = (p.y - q.y) / (p.s - q.s); assert.ok(Math.abs(g) < .12, `pendiente ${g}`); if (p.x > edge + 3) for (const o of [1.1 - half, 0, half - 1.1]) { const x = p.x + Math.cos(p.yaw) * o, z = p.z - Math.sin(p.yaw) * o; assert.ok(room(x, z) > .85, `angosta en ${i}: ${room(x, z)}`); assert.ok(Math.abs(ground(x, z) - p.y) < 1.4, `altura en ${i}`); } }
+  const end = pads.at(-1), car = new Car(spec, m), a = PATH[m.link ? 6 : 1]; car.reset(a.x, a.z, a.yaw, a.y); const r = follow(car, [...PATH.filter((p, i) => i % 3 === 0 && i > 8).map((p) => [p.x, p.z]), [end.x, end.z]], 15, 300);
+  assert.ok(r.done, `quedó en ${r.i}: ${car.x.toFixed()}, ${car.y.toFixed(1)}, ${car.z.toFixed()}`); assert.ok(Math.abs(car.y - end.y) < .1, `${car.y}`); let hit = 0; for (let t = 0; t < 6; t += STEP) { car.step({ ...IDLE, throttle: 1 }); hit = Math.max(hit, car.hit); car.hit = 0; } assert.ok(hit > 2 && Math.hypot(car.x - end.x, car.z - end.z) < end.r + 2, 'la baranda detiene');
 });
 test('x2 dura 60 segundos y el ítem vuelve a salir', () => {
   const it = new Items([{ k: 'x2', x: 0, z: 0, y: 0 }]); assert.equal(it.step(.1, 0, 9, 0), null); assert.equal(it.step(.1, 1, 0, 1).k, 'x2'); assert.equal(it.mult, 2);

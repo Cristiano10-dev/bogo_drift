@@ -15,7 +15,7 @@ export class Sound {
     this.ig = G(); loop(F('bandpass', 380, .8, this.ig));
     this.sg = G(); this.s1 = F('bandpass', 950, 7, this.sg); this.s2 = F('bandpass', 1480, 9, this.sg); loop(this.s1).playbackRate.value = .9; loop(this.s2);
     this.wg = G(); this.wf = F('lowpass', 500, .4, this.wg); loop(this.wf);
-    this.gear = 1;
+    this.cg = G(); loop(F('bandpass', 1100, .5, this.cg)); this.gear = 1;
   }
   update(car, on) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (p, v, k = .04) => p.setTargetAtTime(v, t, k);
@@ -30,6 +30,8 @@ export class Sound {
   burst(f, v, len, type = 'lowpass') {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(f * .4, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(b).connect(g).connect(this.out); s.start(t, Math.random()); s.stop(t + len);
   }
+  // Público: murmullo que se vuelve ovación
+  crowd(v) { if (!this.ctx) return; const t = this.ctx.currentTime; this.cg.gain.setTargetAtTime(v * .3 * (.8 + .2 * Math.sin(t * 7)), t, v > .3 ? .12 : .6); }
   // Aviso corto de notas: ítems, retos y resultados
   chime(notes, type = 'triangle', v = .2, gap = .08) { if (!this.ctx) return; const c = this.ctx; notes.forEach((n, i) => { const t = c.currentTime + i * gap, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = 440 * 2 ** (n / 12); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(this.out); o.start(t); o.stop(t + .32); }); }
   crash(v) { this.burst(300 + v * 40, Math.min(1.2, .3 + v * .08), .35); }

@@ -9,8 +9,8 @@ export const cleanCode = (s) => String(s ?? '').toUpperCase().replace(/[^A-Z]/g,
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Piloto';
 const okCar = (id) => CARS.some((c) => c.id === id) ? id : CARS[0].id;
 
-// Ciudad: una sola sala pública sin anfitrión. Todos publican y escuchan el mismo tema en los relevos
-const PLAZA = 'bogo-drift-ciudad/1', TABLE = 'bogo-drift-ciudad/tabla', CROWD = 15, okId = (s) => /^c[0-9a-f]{16}$/.test(s);
+// Ciudad: una sala pública por mapa, sin anfitrión. Todos publican y escuchan el mismo tema en los relevos
+const TABLE = 'bogo-drift-ciudad/tabla', CROWD = 15, okId = (s) => /^c[0-9a-f]{16}$/.test(s);
 // Estado de un auto: 15 números. Lo que llega de la red se valida antes de usarse.
 const KEYS = ['x', 'y', 'z', 'yaw', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake', 'offroad', 'live', 'total', 'fin'];
 export const pack = (seq, t, c, live, total, fin = 0) => [seq, Math.round(t), ...[c.x, c.y ?? 0, c.z, c.yaw, c.vx, c.vz, c.steer, c.slide, c.spin, c.hand, c.reverse ? 0 : c.brake, c.offroad].map((v) => Math.round(v * 1000) / 1000), Math.round(live), Math.round(total), Math.round(fin * 100) / 100];
@@ -93,9 +93,9 @@ export class Net {
   #gone(id) { if (!this.conns.delete(id)) return; this.players = this.players.filter((p) => p.id !== id); this.#sync(); }
 
   // Entra a la ciudad. Si un relevo se cae o no abre, se reintenta solo mientras se siga dentro
-  enter({ name, car }) {
-    this.leave(); const id = 'c' + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
-    Object.assign(this, { code: 'BOGO', city: true, me: id, mode: 'free', players: [{ id, name: cleanName(name), car }], beat: 0, tick: 0, said: 0 }); this.on.room();
+  enter({ name, car }, place = 'bogo') {
+    this.leave(); const PLAZA = `bogo-drift-ciudad/${place}`; const id = 'c' + [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    Object.assign(this, { code: 'BOGO', city: true, plaza: PLAZA, me: id, mode: 'free', players: [{ id, name: cleanName(name), car }], beat: 0, tick: 0, said: 0 }); this.on.room();
     const here = () => this.city && this.me === id, dial = async (u) => {
       for (let wait = 3000; here(); wait = Math.min(30000, wait * 1.6)) {
         try { let end; const cut = new Promise((k) => { end = k; }), r = await relay(u, [PLAZA, `${TABLE}/+`], { topic: PLAZA, msg: { i: id, bye: 1 } }, (m) => here() && this.#heard(m), () => end()); if (!here()) return r.close(); this.hubs.push(r); this.#hello(); this.sign(); this.on.room(); wait = 3000; await cut; if (!here()) return; this.hubs = this.hubs.filter((h) => h !== r); this.on.room(); } catch { /* sin este relevo */ }
@@ -104,7 +104,7 @@ export class Net {
     };
     for (const u of RELAYS) dial(u);
   }
-  #cast(m) { for (const h of this.hubs) h.publish(PLAZA, { i: this.me, ...m }); }
+  #cast(m) { for (const h of this.hubs) h.publish(this.plaza, { i: this.me, ...m }); }
   // Cada piloto deja su fila guardada en el relevo: el ranking se ve aunque no haya nadie conectado
   sign() { const r = this.on.row(); if (this.city && r[2] + r[3]) for (const h of this.hubs) h.publish(`${TABLE}/${r[0]}`, { row: r }, true); }
   // Trae la tabla sin entrar a la ciudad
@@ -120,7 +120,7 @@ export class Net {
     }
     if (m.to !== undefined) { if (m.to === this.me && p) this.on.direct(id, m.k); return; }
     if (m.w) { if (p && typeof m.w === 'object') this.on.news(id, m.w); return; }
-    const r = this.remotes.get(id), s = r && unpack(m.s); if (!s || Math.abs(s.x) > 1200 || Math.abs(s.z) > 1200 || Math.abs(s.y) > 250) return; r.slow = true; r.seen = now; r.push(s, now);
+    const r = this.remotes.get(id), s = r && unpack(m.s); if (!s || Math.abs(s.x) > 2600 || Math.abs(s.z) > 2600 || Math.abs(s.y) > 250) return; r.slow = true; r.seen = now; r.push(s, now);
   }
   tell(to, k) { if (this.city) this.#cast({ to, k }); }
   shout(w) { if (this.city) this.#cast({ w }); }

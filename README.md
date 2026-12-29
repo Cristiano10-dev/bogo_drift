@@ -38,7 +38,9 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - **Mapa**: `M` (o tocar el minimapa) abre el plano con el nombre de cada lugar (`src/chart.js`). Al elegir uno se traza la ruta por las calles, las rampas o La Calera (`src/nav.js`) y se marca con flechas en el piso.
   - **Ranking de duelos** (`T`): no hay servidor propio. Cada equipo guarda una copia, las copias se combinan al encontrarse y cada piloto deja su fila (apodo, ganados y perdidos) retenida en los relevos MQTT públicos (`src/ranking.js`). Es para jugar entre amigos: esos relevos pueden borrar datos y nadie verifica los resultados.
   - **Ítems**: drift x2 (60 s), drift x3 (25 s), turbo, escudo y puntos (`src/items.js`).
-  - `src/city.js` es el plano: de ahí salen la física por niveles y el modelo (`node tools/make-bogo.mjs` genera `public/tracks/bogo.glb`). Si cambias el plano, vuelve a generar el GLB.
+  - **Medellín y Tokio**: en cada salida el juego pregunta si quieres viajar y, si aceptas, se maneja por una carretera hasta la otra ciudad.
+  - **Público** en calles, tribunas, curvas y ventanas (`src/crowd.js`) y **repeticiones** tras un choque fuerte o un drift de más de 8.000 puntos (`src/replay.js`; se apagan en Ayuda de drift).
+  - Los planos están en `src/cities`: de ahí salen la física por niveles (`src/city.js`) y los modelos (`node tools/make-city.mjs bogo|medellin|tokio|andes|mar`). Si cambias un plano, vuelve a generar su GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.
   - Solo en Libre los autos chocan entre sí (`touch` en `src/race.js`): cada equipo mueve solo el suyo. Al aparecer hay 2,5 s en que se atraviesan, con el nombre atenuado.
 - **Cámaras** (`C`): cerca, lejos, capó y cinematográfica, que cambia de plano sola (`src/cine.js`).

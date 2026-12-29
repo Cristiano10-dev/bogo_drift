@@ -1,23 +1,13 @@
 // Rutas por la ciudad: busca el mejor camino por las calles (A*), sube y baja rampas de los edificios y sigue la vía a La Calera.
 import { K, FLOOR, LIM } from './city.js';
 import { ROAD } from './map.js';
-import { ROADS } from './city.js';
-import { PATH, EDGE, GATE, VIEW, TOP, near } from './calera.js';
-
-// Lugares con nombre en el mapa. `big` se rotula siempre; `y` lleva a la azotea
-export const PLACES = [
-  { n: 'Mirador de La Calera', x: VIEW.x, z: VIEW.z, y: TOP, big: 1, raw: 1 }, { n: 'Plaza de Bolívar', x: 152, z: 200, big: 1 }, { n: 'La Candelaria', x: 138.6, z: 46.7, big: 1 }, { n: 'Torre Colpatria', x: 73, z: 44, big: 1 }, { n: 'Plaza de Toros', x: 128, z: -63, big: 1 },
-  { n: 'Torres del Parque', x: 172, z: -20, big: 1 }, { n: 'Parque de la 93', x: 38.5, z: -94, big: 1 }, { n: 'Centro Comercial Bogo', x: 38.5, z: -140, big: 1 }, { n: 'Centro Financiero', x: 130, z: -180, big: 1 }, { n: 'Parque Simón Bolívar', x: -162, z: -90, big: 1 }, { n: 'Portal de la 26', x: -112, z: 0, big: 1 },
-  { n: 'Parqueadero El Dorado', x: -120, z: 72, big: 1 }, { n: 'Azotea El Dorado', x: -190, z: 64, y: FLOOR * 4 }, { n: 'Azotea del centro comercial', x: 38.5, z: -205, y: FLOOR * 2 }, { n: 'Obra La Sabana: salto', x: -178, z: 190, y: FLOOR * 3, big: 1 }, { n: 'Zona Rosa', x: 80, z: -178 },
-  { n: 'Estación Calle 72', x: -70, z: -112 }, { n: 'Calle 100 con Carrera 30', x: -240, z: -240 }, { n: 'Calle 100 con Circunvalar', x: 230, z: -240 }, { n: 'Calle 6 con Carrera 30', x: -240, z: 240 }, { n: 'Calle 6 con Circunvalar', x: 230, z: 240 },
-].map((p) => p.raw ? p : { ...p, y: p.y ?? 0, x: p.x * K, z: p.z * K });
 
 const C = 5, W = Math.ceil((LIM.x1 - LIM.x0) / C), H = Math.ceil((LIM.z1 - LIM.z0) / C), DIR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4143], [1, -1, 1.4143], [-1, 1, 1.4143], [-1, -1, 1.4143]];
 export class Nav {
   constructor(map) { this.map = map; }
   #at(x, z) { // cuánto cuesta pasar por un punto; 0 = no se puede
-    const d = this.map.dist(x, z, 0); if (d < 2.4 || x < LIM.x0 + 3 || z < LIM.z0 + 3 || z > LIM.z1 - 3 || x > EDGE) return 0;
-    const v = ROADS.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) ? 1 : this.map.surface(x, z, 0) === ROAD ? 1.5 : 2.3; return d < 4 ? v * 1.35 : v;
+    const d = this.map.dist(x, z, 0); if (d < 2.4 || x < LIM.x0 + 3 || z < LIM.z0 + 3 || z > LIM.z1 - 3 || x > this.map.hill.edge) return 0;
+    const v = this.map.roads.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) ? 1 : this.map.surface(x, z, 0) === ROAD ? 1.5 : 2.3; return d < 4 ? v * 1.35 : v;
   }
   #grid() { if (this.cost) return; this.cost = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) this.cost[j * W + i] = this.#at(LIM.x0 + (i + .5) * C, LIM.z0 + (j + .5) * C); }
   #cell(x, z) { // celda libre más cercana
@@ -38,13 +28,14 @@ export class Nav {
   #climb(g, a, b) {
     const out = [], R = this.map.ramps.filter((r) => Math.abs(r.x * K - g.x) < 1 && Math.abs(r.z * K - g.z) < 1).sort((p, q) => p.y - q.y), HW = g.w / K / 2, at = (r, lx, lz, y) => ({ x: (r.x + (g.swap ? lz : lx)) * K, z: (r.z + (g.swap ? lx : lz)) * K, y });
     for (const r of R.slice(Math.min(a, b), Math.max(a, b))) { let L = 0, best = -1; for (let l = 18; l <= HW - 3; l += .5) { let m = 9; for (let q = -1; q <= 1; q += .05) { const p = at(r, r.up * l, r.c * q); m = Math.min(m, this.map.dist(p.x, p.z, r.y1)); } if (m > best + .05) { best = m; L = l; } } out.push(at(r, -r.up * L, r.c, r.y), at(r, -r.up * 15, r.c, r.y), at(r, r.up * 15, r.c, r.y1), at(r, r.up * L, r.c, r.y1)); }
+    { const r = R[Math.max(a, b) - 1], e = out.at(-1), m = r && at(r, 0, 0, r.y1); if (r && e) out.push(g.swap ? { x: m.x, z: e.z, y: r.y1 } : { x: e.x, z: m.z, y: r.y1 }); } // al centro del piso, lejos del hueco de la rampa
     return b < a ? out.reverse() : out;
   }
   route(a, b) {
     const out = [{ ...a }], ga = this.#garage(a), gb = this.#garage(b), fl = (g, p) => Math.min(g.n, Math.round(p.y / FLOOR)); let s = a;
     if (ga && ga === gb) { out.push(...this.#climb(ga, fl(ga, a), fl(gb, b)), b); return measure(out); }
     if (ga) { const c = this.#climb(ga, fl(ga, a), 0); out.push(...c); s = c.at(-1) ?? a; }
-    const gate = { x: EDGE - 8, z: GATE, y: 0 }, hill = (p) => p.x > EDGE + 1, idx = (p) => near(p.x, p.z)?.i ?? PATH.length - 2, pts = (i, j) => { const q = []; for (let k = i; i < j ? k <= j : k >= j; k += i < j ? 1 : -1) if (k % 3 === 0 && PATH[k].x > EDGE) q.push(PATH[k]); return q; };
+    const { path: PATH, edge: EDGE, near } = this.map.hill, gate = { x: EDGE - 8, z: this.map.hill.gate, y: 0 }, hill = (p) => p.x > EDGE + 1, idx = (p) => near(p.x, p.z)?.i ?? (Math.hypot(p.x - PATH[0].x, p.z - PATH[0].z) < 60 ? 0 : PATH.length - 2), pts = (i, j) => { const q = []; for (let k = i; i < j ? k <= j : k >= j; k += i < j ? 1 : -1) if (k % 3 === 0 && PATH[k].x > EDGE) q.push(PATH[k]); return q; };
     if (hill(a) && hill(b)) { out.push(...pts(idx(a), idx(b)), b); return measure(out); }
     if (hill(a)) { out.push(...pts(idx(a), 0)); s = gate; }
     const c = gb ? this.#climb(gb, 0, fl(gb, b)) : [], e = hill(b) ? gate : c[0] ?? b, st = this.streets(s, e); if (!st) return null; out.push(...st, ...c); if (hill(b)) out.push(...pts(0, idx(b))); if (gb || hill(b)) out.push(b); return measure(out);
