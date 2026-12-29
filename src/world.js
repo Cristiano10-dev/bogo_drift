@@ -24,7 +24,7 @@ async function parse(buf) {
 
 export const AMBIENCE = {
   day: { low: 1, power: 1, ambient: 1, env: .95, disc: 1, smoke: 1 },
-  sunset: { sky: ['#4a5a94', '#ffb98a'], sun: '#ffab66', fill: '#f2b8a0', low: .3, power: 1.05, ambient: .72, env: .8, disc: 1.2, smoke: .85 },
+  sunset: { sky: ['#4a5a94', '#ffb98a'], sun: '#ffbe8c', fill: '#efc4b4', low: .3, power: 1.05, ambient: .72, env: .8, disc: 1.2, smoke: .85 },
   night: { sky: ['#070c1c', '#26345c'], sun: '#a8c0ff', fill: '#8ea6e6', low: .9, power: .3, ambient: .52, env: .45, disc: .35, smoke: .42 },
 };
 
@@ -43,7 +43,7 @@ const CITY_MAT = {
 };
 
 // Exposición, resplandor y reflejo de los autos según la hora
-const LOOKS = { day: { expo: 1.02, bloom: .07, car: .95, sun: 2.1, fill: 1.75 }, sunset: { expo: 1.05, bloom: .14, car: 1.1, sun: 2.3, fill: 1.1 }, night: { expo: 1.5, bloom: .2, car: 1.7, sun: 1, fill: 1 } };
+const LOOKS = { day: { expo: 1.02, bloom: .07, car: .95, sun: 2.1, fill: 1.75 }, sunset: { expo: 1.2, bloom: .14, car: 1.1, sun: 2.2, fill: 1.6 }, night: { expo: 1.5, bloom: .2, car: 1.7, sun: 1, fill: 1 } };
 
 export class World {
   // quality: 0 básica, 1 media, 2 alta
@@ -97,7 +97,7 @@ export class World {
           if (T.baked) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
         }
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
-        m.castShadow = !T.baked && !/road|ground|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche|aviso)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
+        m.castShadow = !T.baked && !/road|ground|arena|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche|aviso)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
       const list = g.userData.trees ?? g.children.find((q) => q.userData.trees)?.userData.trees, trees = list?.length ? new Trees(list, !this.quality) : null; if (trees) g.add(trees.group);
       return ({ group: g, map, trees, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
@@ -119,7 +119,7 @@ export class World {
     this.sky.material.uniforms.s.value.copy(this.sunDir); this.sky.material.uniforms.sc.value.set(A.sun ?? T.sunColor).multiplyScalar(A.disc);
     for (const m of this.track?.glow ?? []) m.color.setScalar({ day: .8, sunset: 1, night: 1.25 }[id]);
     for (const m of this.track?.lit ?? []) { const v = m.userData.lit[id]; if (m.isMeshBasicMaterial) { m.color.setScalar(v); m.visible = v > 0; } else m.emissiveIntensity = v; }
-    const night = id === 'night', S = this.sky.material.uniforms; S.night.value = night ? 1 : 0; S.cover.value = { bogo: .44, andes: .5, medellin: .54, tokio: .5 }[T.id] ?? .52; shared.nightK.value = { day: 0, sunset: .55, night: 1.15 }[id]; shared.dayK.value = { day: 1, sunset: .55, night: .06 }[id]; shared.wet.value = this.quality && T.city && night ? (T.id === 'tokio' ? 1 : .8) : 0;
+    const night = id === 'night', S = this.sky.material.uniforms; S.night.value = night ? 1 : 0; S.cover.value = { bogo: .44, andes: .5, medellin: .54, tokio: .5, losangeles: .66, dubai: .74 }[T.id] ?? .52; shared.nightK.value = { day: 0, sunset: .55, night: 1.15 }[id]; shared.dayK.value = { day: 1, sunset: .55, night: .06 }[id]; shared.wet.value = this.quality && T.city && night ? (T.id === 'tokio' ? 1 : .8) : 0;
     for (const l of this.lamps) l.visible = id !== 'day' && !!T.city && !T.link; const G = this.track?.map.garages ?? []; shared.dry.value.forEach((v, i) => G[i] ? v.set(G[i].x, G[i].z, G[i].hx, G[i].hz) : v.set(1e6, 1e6, 1, 1)); if (this.at) this.at.set(1e9, 0, 0); CarView.env = null;
     this.scene.fog = new THREE.Fog(hor, ...T.fog); this.sun.color.set(A.sun ?? T.sunColor); this.sun.intensity = T.sunPower * A.power;
     this.hemi.color.set(A.fill ?? hor); this.hemi.groundColor.set(gnd); this.hemi.intensity = T.ambient * A.ambient;

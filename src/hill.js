@@ -3,6 +3,8 @@
 const CELL = 24, key = (i, j) => (i + 200) * 4096 + j + 2048;
 // Perfil de subida: plano al salir y al llegar, con la pendiente entrando y saliendo suave
 export const climb = (top, a = 50, tail = 22, ease = 60) => (s, len) => { const L = len - tail - a, u = Math.max(0, Math.min(L, s - a)), k = 1 / (L - ease); return top * (u < ease ? u * u / (2 * ease) * k : u > L - ease ? 1 - (L - u) ** 2 / (2 * ease) * k : (u - ease / 2) * k); };
+// Reutiliza el trazado de una montaña en otra ciudad: la corre y, si se pide, la refleja
+export const moved = (raw, dx, dz = 0, flip = 1) => raw.map(([x, z]) => [x + dx, z * flip + dz]);
 export function makeHill({ raw, half = 8.5, edge = -1e9, y, natural, pads = [], sheer = false }) {
   const p = [], n = raw.length, at = (i) => raw[Math.max(0, Math.min(n - 1, i))];
   for (let i = 0; i < n - 1; i++) { const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)], m = Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) / 3); for (let k = 0; k < m; k++) { const t = k / m, f = (q) => .5 * (2 * b[q] + (c[q] - a[q]) * t + (2 * a[q] - 5 * b[q] + 4 * c[q] - d[q]) * t * t + (3 * b[q] - a[q] - 3 * c[q] + d[q]) * t ** 3); p.push({ x: f(0), z: f(1) }); } }
@@ -21,5 +23,5 @@ export function makeHill({ raw, half = 8.5, edge = -1e9, y, natural, pads = [], 
 }
 // Relieve de fondo: ladera que sube hacia el oriente, colinas sueltas y una cordillera al final
 const noise = (x, z) => Math.sin(x * .017 + 1) * Math.cos(z * .013) * .5 + Math.sin(x * .037 + z * .029) * .3 + Math.sin(z * .06 + 2) * Math.sin(x * .051) * .2;
-export const slope = (edge, bells = [], rise = 122, back = 230) => (x, z) => { const u = Math.max(0, x - edge), e = Math.min(1, u / 90), far = Math.max(0, x - 900); let h = e * ((u < 470 ? rise * (u / 470) ** 1.75 : rise + (u - 470) * .42) + noise(x, z) * (u < 470 ? 9 : 18)) + Math.min(back, far * .55) * (1 + noise(z, x) * .5) * (.55 + .45 * Math.min(1, Math.abs(z - 20) / 320)); for (const [a, b, r, q, t] of bells) h += Math.exp(-(((x - a) / r) ** 2 + ((z - b) / q) ** 2)) * t; return h; };
+export const slope = (edge, bells = [], rise = 122, back = 230) => (x, z) => { const u = Math.max(0, x - edge), e = Math.min(1, u / 90), far = Math.max(0, x - edge - 519); let h = e * ((u < 470 ? rise * (u / 470) ** 1.75 : rise + (u - 470) * .42) + noise(x, z) * (u < 470 ? 9 : 18)) + Math.min(back, far * .55) * (1 + noise(z, x) * .5) * (.55 + .45 * Math.min(1, Math.abs(z - 20) / 320)); for (const [a, b, r, q, t] of bells) h += Math.exp(-(((x - a) / r) ** 2 + ((z - b) / q) ** 2)) * t; return h; };
 export const hills = (base, amp) => (x, z) => base + amp * (noise(x * .8, z * .8) + .6 * noise(z * .37 + 90, x * .41) + .25);

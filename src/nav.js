@@ -1,21 +1,21 @@
 // Rutas por la ciudad: busca el mejor camino por las calles (A*), sube y baja rampas de los edificios y sigue la vía a La Calera.
-import { K, FLOOR, LIM } from './city.js';
+import { K, FLOOR } from './city.js';
 import { ROAD } from './map.js';
 
-const C = 5, W = Math.ceil((LIM.x1 - LIM.x0) / C), H = Math.ceil((LIM.z1 - LIM.z0) / C), DIR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4143], [1, -1, 1.4143], [-1, 1, 1.4143], [-1, -1, 1.4143]];
+const C = 5, DIR = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4143], [1, -1, 1.4143], [-1, 1, 1.4143], [-1, -1, 1.4143]];
 export class Nav {
-  constructor(map) { this.map = map; }
+  constructor(map) { this.map = map; const L = this.L = map.lim; if (L) { this.W = Math.ceil((L.x1 - L.x0) / C); this.H = Math.ceil((L.z1 - L.z0) / C); } }
   #at(x, z) { // cuánto cuesta pasar por un punto; 0 = no se puede
-    const d = this.map.dist(x, z, 0); if (d < 2.4 || x < LIM.x0 + 3 || z < LIM.z0 + 3 || z > LIM.z1 - 3 || x > this.map.hill.edge) return 0;
-    const v = this.map.roads.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) ? 1 : this.map.surface(x, z, 0) === ROAD ? 1.5 : 2.3; return d < 4 ? v * 1.35 : v;
+    const LIM = this.L, d = this.map.dist(x, z, 0); if (d < (this.map.vias ? 3.6 : 2.4) || this.map.vias?.over(x, z).some((q) => q.d < q.v.half + 3.6 && q.y > .3 && q.y < 4.7) || x < LIM.x0 + 3 || z < LIM.z0 + 3 || z > LIM.z1 - 3 || x > this.map.hill.edge) return 0;
+    const v = this.map.onRoad(x, z) ? 1 : this.map.surface(x, z, 0) === ROAD ? 1.5 : 2.3; return d < 4 && !this.map.vias ? v * 1.35 : v;
   }
-  #grid() { if (this.cost) return; this.cost = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) this.cost[j * W + i] = this.#at(LIM.x0 + (i + .5) * C, LIM.z0 + (j + .5) * C); }
+  #grid() { if (this.cost) return; const { L: LIM, W, H } = this; this.cost = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) this.cost[j * W + i] = this.#at(LIM.x0 + (i + .5) * C, LIM.z0 + (j + .5) * C); }
   #cell(x, z) { // celda libre más cercana
-    const a = Math.floor((x - LIM.x0) / C), b = Math.floor((z - LIM.z0) / C); let best = -1, bd = 1e9; for (let r = 0; r < 14 && best < 0; r++) for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (Math.max(Math.abs(i - a), Math.abs(j - b)) !== r || i < 0 || j < 0 || i >= W || j >= H || !this.cost[j * W + i]) continue; const d = (i - a) ** 2 + (j - b) ** 2; if (d < bd) { bd = d; best = j * W + i; } } return best;
+    const { L: LIM, W, H } = this, a = Math.floor((x - LIM.x0) / C), b = Math.floor((z - LIM.z0) / C); let best = -1, bd = 1e9; for (let r = 0; r < 14 && best < 0; r++) for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (Math.max(Math.abs(i - a), Math.abs(j - b)) !== r || i < 0 || j < 0 || i >= W || j >= H || !this.cost[j * W + i]) continue; const d = (i - a) ** 2 + (j - b) ** 2; if (d < bd) { bd = d; best = j * W + i; } } return best;
   }
   // Camino a nivel de calle entre dos puntos
   streets(a, b) {
-    this.#grid(); const s = this.#cell(a.x, a.z), g = this.#cell(b.x, b.z); if (s < 0 || g < 0) return null; const G = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), done = new Uint8Array(W * H), gx = g % W, gz = g / W | 0, heap = [[0, s]];
+    this.#grid(); const { L: LIM, W, H } = this, s = this.#cell(a.x, a.z), g = this.#cell(b.x, b.z); if (s < 0 || g < 0) return null; const G = new Float32Array(W * H).fill(Infinity), from = new Int32Array(W * H).fill(-1), done = new Uint8Array(W * H), gx = g % W, gz = g / W | 0, heap = [[0, s]];
     const push = (e) => { let i = heap.push(e) - 1; while (i && heap[i >> 1 ? (i - 1) >> 1 : 0][0] > heap[i][0]) { const p = (i - 1) >> 1; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } }, pop = () => { const t = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; for (let i = 0; ;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && heap[c][0] < heap[m][0]) m = c; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return t; };
     G[s] = 0; while (heap.length) { const [, c] = pop(); if (done[c]) continue; if (c === g) break; done[c] = 1; const i = c % W, j = c / W | 0; for (const [dx, dz, l] of DIR) { const u = i + dx, v = j + dz, n = v * W + u; if (u < 0 || v < 0 || u >= W || v >= H || done[n] || !this.cost[n] || dx && dz && (!this.cost[j * W + u] || !this.cost[v * W + i])) continue; const q = G[c] + l * (this.cost[c] + this.cost[n]) / 2; if (q < G[n]) { G[n] = q; from[n] = c; const ax = Math.abs(u - gx), az = Math.abs(v - gz); push([q + Math.max(ax, az) + .4142 * Math.min(ax, az), n]); } } }
     if (g !== s && from[g] < 0) return null; const cells = []; for (let c = g; c >= 0; c = from[c]) cells.unshift(c); const P = cells.map((c) => ({ x: LIM.x0 + (c % W + .5) * C, z: LIM.z0 + ((c / W | 0) + .5) * C, y: 0, g: G[c] })), out = [{ x: a.x, z: a.z, y: 0 }];
@@ -35,6 +35,8 @@ export class Nav {
     const out = [{ ...a }], ga = this.#garage(a), gb = this.#garage(b), fl = (g, p) => Math.min(g.n, Math.round(p.y / FLOOR)); let s = a;
     if (ga && ga === gb) { out.push(...this.#climb(ga, fl(ga, a), fl(gb, b)), b); return measure(out); }
     if (ga) { const c = this.#climb(ga, fl(ga, a), 0); out.push(...c); s = c.at(-1) ?? a; }
+    // Si se está sobre un puente, primero se sigue hasta donde toca el piso
+    const dk = this.map.vias?.deckAt(s.x, s.z, s.y ?? 0); if (dk) { const P = dk.v.path, run = (d) => { const q = []; for (let i = dk.i + (d > 0 ? 1 : 0); P[i]; i += d) q.push(P[i]); return q; }, o = [run(1), run(-1)].filter((q) => q.length && q.at(-1).y < .3).sort((p, q) => p.length - q.length)[0]; if (o) { out.push(...o.filter((_, i) => i % 2 === 0 || i === o.length - 1)); s = { ...o.at(-1), y: 0 }; } }
     const { path: PATH, edge: EDGE, near } = this.map.hill, gate = { x: EDGE - 8, z: this.map.hill.gate, y: 0 }, hill = (p) => p.x > EDGE + 1, idx = (p) => near(p.x, p.z)?.i ?? (Math.hypot(p.x - PATH[0].x, p.z - PATH[0].z) < 60 ? 0 : PATH.length - 2), pts = (i, j) => { const q = []; for (let k = i; i < j ? k <= j : k >= j; k += i < j ? 1 : -1) if (k % 3 === 0 && PATH[k].x > EDGE) q.push(PATH[k]); return q; };
     if (hill(a) && hill(b)) { out.push(...pts(idx(a), idx(b)), b); return measure(out); }
     if (hill(a)) { out.push(...pts(idx(a), 0)); s = gate; }

@@ -31,7 +31,7 @@ function plan() {
 }
 export default {
   id: 'tokio', name: 'Tokio', roads, hill, plan, hillName: 'Paso de Hakone', viewName: 'Mirador del Fuji', scramble: { x: 20, z: 30 },
-  portals: [{ to: 'medellin', link: 'mar', end: 1, x: -243, z: -90, yaw: Math.PI / 2 }, { to: 'bogo', link: 'regreso', end: 0, x: -243, z: 140, yaw: Math.PI / 2 }],
+  portals: [{ to: 'medellin', link: 'mar', end: 1, x: -243, z: -90, yaw: Math.PI / 2 }, { to: 'bogo', link: 'regreso', end: 0, x: -243, z: 140, yaw: Math.PI / 2 }, { to: 'losangeles', link: 'pacifico', end: 0, x: 20, z: 241, yaw: Math.PI }],
   places: [
     { n: 'Mirador del Fuji', view: 1, big: 1 }, { n: 'Cruce de Shibuya', x: 20, z: 38, big: 1 }, { n: 'Azotea de la torre de parqueo', x: -140, z: -33, y: 26.4, big: 1 }, { n: 'Torre de parqueo Shinjuku', x: -128, z: -41, big: 1 }, { n: 'Muelle Daikoku', x: 77, z: 176, big: 1 }, { n: 'Torre de Tokio', x: 77, z: -186, big: 1 }, { n: 'Parque Ueno', x: -169, z: -119, big: 1 }, { n: 'Golden Gai', x: -168.8, z: 90, big: 1 }, { n: 'Templo Asakusa', x: -169, z: 197, big: 1 }, { n: 'Arena Sumida', x: 181, z: -33, big: 1 }, { n: 'Puerto', x: 162, z: 174 }, { n: 'Azotea Estación', x: -20, z: 188, y: 8.8 }, { n: 'Ginza', x: 130, z: 90 }, { n: 'Yasukuni con Meiji', x: -240, z: -240 }, { n: 'Bahía con Kanjo', x: 230, z: 240 },
   ],

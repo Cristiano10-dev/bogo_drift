@@ -47,14 +47,19 @@ export const CARS = [
 
 // line: eje de la pista en celdas del mapa físico (0.5 m), en el sentido de marcha
 // Ciudades del modo libre y carreteras que las unen. Planos en src/cities; modelos con tools/make-city.mjs
-const L = [[0, 0], [94, 0], [94, 96], [68, 96], [68, 49], [34, 49], [34, 96], [0, 96]].map(([x, z]) => [x * 2, z * 2]), city = (o) => ({ city: true, own: true, line: L, place: 'Ciudad abierta, siempre en línea', sun: [-.55, .62, .5], sunColor: '#fff0d8', sunPower: 2.5, ambient: 1.35, fog: [260, 1700], smoke: '#eeeff0', ...o });
+const L = [[0, 0], [94, 0], [94, 96], [68, 96], [68, 49], [34, 49], [34, 96], [0, 96]].map(([x, z]) => [x * 2, z * 2]), city = (o) => ({ city: true, own: true, line: L, place: 'Ciudad abierta, siempre en línea', sun: [-.55, .62, .5], sunColor: '#fff0d8', sunPower: 2.5, ambient: 1.35, fog: [320, 1900], smoke: '#eeeff0', ...o });
 export const CITIES = [
   city({ id: 'bogo', name: 'Bogo', sky: ['#3f78b8', '#c3d3e0', '#8f8b83'] }),
   city({ id: 'medellin', name: 'Medellín', sky: ['#2f7fcb', '#c4dcea', '#8d8f78'], sunColor: '#ffeec4', sunPower: 2.8 }),
   city({ id: 'tokio', name: 'Tokio', amb: 'night', ambient: 2.1, sky: ['#6b8fb4', '#dfe3ea', '#83868e'] }),
+  city({ id: 'losangeles', name: 'Los Ángeles', amb: 'sunset', sky: ['#3f86c4', '#dfe0d6', '#9a8f78'], sunColor: '#ffe9bd', sunPower: 2.8, fog: [300, 2000] }),
+  city({ id: 'dubai', name: 'Dubái', sky: ['#4a93cf', '#eadfc8', '#b59a6c'], sunColor: '#fff0cf', sunPower: 3, fog: [280, 2100], smoke: '#f0e4cc' }),
   city({ id: 'andes', link: true, name: 'Autopista de los Andes', place: 'Entre Bogo y Medellín', sky: ['#2f78bd', '#c0d6e2', '#7f8a68'], fog: [260, 1700] }),
   city({ id: 'mar', link: true, name: 'Autopista del Pacífico', place: 'Entre Medellín y Tokio', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),
   city({ id: 'regreso', glb: 'mar', link: true, name: 'Autopista del Pacífico', place: 'Entre Tokio y Bogo', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),
+  city({ id: 'pacifico', glb: 'mar', link: true, name: 'Puente del Pacífico', place: 'Entre Tokio y Los Ángeles', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),
+  city({ id: 'oriente', glb: 'mar', link: true, name: 'Autopista del Océano', place: 'Entre Dubái y Bogo', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),
+  city({ id: 'desierto', link: true, name: 'Ruta del Desierto', place: 'Entre Los Ángeles y Dubái', sky: ['#3f86c4', '#e8dcc6', '#b08a5a'], fog: [320, 2000], smoke: '#ead9b8' }),
 ];
 export const CITY = CITIES[0];
 export const TRACKS = [
