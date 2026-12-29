@@ -213,7 +213,7 @@ class CarView {
     this.roll = 0; this.pitch = 0; this.vr = 0; this.vp = 0;
   }
   update(p, car, map, dt) {
-    const g = this.group, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), h = (f, s) => { const v = map.height(p.x + sy * f + cy * s, p.z + cy * f - sy * s, p.y); return !map.deep ? v : car.air ? p.y : Math.min(p.y + .5, Math.max(p.y - .5, v)); };
+    const g = this.group, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), h = (f, s) => { const v = map.height(p.x + sy * f + cy * s, p.z + cy * f - sy * s, p.y); return !map.deep ? map.floor ? map.floor(p.x + sy * f + cy * s, p.z + cy * f - sy * s, p.y) : v : car.air ? p.y : Math.min(p.y + .5, Math.max(p.y - .5, v)); };
     const fl = h(1.3, 0.75), fr = h(1.3, -0.75), rl = h(-1.3, 0.75), rr = h(-1.3, -0.75);
     g.position.set(p.x, Math.max((fl + fr + rl + rr) / 4, p.y - 0.02), p.z);
     g.rotation.set(-Math.atan2(fl + fr - rl - rr, 5.2), p.yaw, Math.atan2(fl + rl - fr - rr, 3));

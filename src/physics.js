@@ -109,14 +109,14 @@ export class Car {
 
     if (this.air) { af = as = 0; } // en el aire las llantas no mandan
     // Pendiente (en la ciudad, el borde de una losa no cuenta como pendiente)
-    const e = 0.8, hy = (x, z) => { const h = map.height(x, z, this.y); return map.deep && (this.air || Math.abs(h - this.y) > .5) ? this.y : h; }, gx = (hy(this.x + e, this.z) - hy(this.x - e, this.z)) / (2 * e), gz = (hy(this.x, this.z + e) - hy(this.x, this.z - e)) / (2 * e);
+    const e = 0.8, hy = (x, z) => { const h = map.height(x, z, this.y); return map.deep ? this.air || Math.abs(h - this.y) > .5 ? this.y : h : Math.abs(h - this.y) > .9 ? this.y : h; }, gx = (hy(this.x + e, this.z) - hy(this.x - e, this.z)) / (2 * e), gz = (hy(this.x, this.z + e) - hy(this.x, this.z - e)) / (2 * e);
     this.vx += (af * sy + as * cy - G * 0.8 * clamp(gx, -0.5, 0.5)) * dt; this.vz += (af * cy - as * sy - G * 0.8 * clamp(gz, -0.5, 0.5)) * dt;
     if (speed < 0.5 && !this.throttle && !this.reverse) { this.vx *= 1 - 8 * dt; this.vz *= 1 - 8 * dt; }
     if (speed < 2) { const l = (this.vx * cy - this.vz * sy) * 6 * dt; this.vx -= l * cy; this.vz += l * sy; }
 
     this.yaw = wrap(this.yaw + this.r * dt); this.x += this.vx * dt; this.z += this.vz * dt;
-    this.#collide();
-    if (map.deep) this.#vertical(dt, speed); else this.y = map.height(this.x, this.z);
+    const x0 = this.x - this.vx * dt, z0 = this.z - this.vz * dt; this.#collide();
+    if (map.deep) this.#vertical(dt, speed); else this.#ground(x0, z0);
 
     // Estado derivado para cámara, sonido, efectos y puntaje
     this.ax += (af - this.ax) * Math.min(1, 9 * dt); this.ay += (as - this.ay) * Math.min(1, 9 * dt);
@@ -128,6 +128,11 @@ export class Car {
     this.wheelAng += (this.hand > 0.6 ? 0 : (vf + this.spin * 12) / 0.31) * dt;
     const g0 = GEARS[this.gear - 1] * 0.55, tgt = clamp((ratio - g0) / (GEARS[this.gear] - g0) * 0.8 + 0.18 + this.spin * 0.22 + (speed < 3 ? this.throttle * 0.3 : 0), 0.14, 1);
     this.rpm += (tgt - this.rpm) * Math.min(1, 11 * dt);
+  }
+  // Pistas: un escalón hacia arriba es una pared. No se sube: se frena y se rebota
+  #ground(x0, z0) {
+    const g = this.map.height(this.x, this.z), d = Math.hypot(this.x - x0, this.z - z0); if (g - this.y <= .4 + d * 1.5 || this.map.height(x0, z0) > this.y + .4) { this.y = g; return; }
+    const v = Math.hypot(this.vx, this.vz) || 1, dx = this.x - x0, dz = this.z - z0, l = d || 1; this.x = x0; this.z = z0; const vn = (this.vx * dx + this.vz * dz) / l; if (vn > 0) { this.vx -= dx / l * vn * 1.25; this.vz -= dz / l * vn * 1.25; this.hit = Math.max(this.hit, Math.min(v, vn)); }
   }
   // Ciudad por niveles: el auto sigue el piso y, si el piso se acaba, vuela y cae
   #vertical(dt, speed) {

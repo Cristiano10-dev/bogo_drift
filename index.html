@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Bogo Drift</title>
 <meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, unida por carretera con Medellín, Tokio, Los Ángeles y Dubái, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 59 autos. En el modo historia empiezas con un solo auto, ganas plata en carreras y compras los demás. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14181d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./src/style.css">
@@ -69,7 +69,7 @@
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
-<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="rankBtn2">Ranking</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
+<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="respawn">Volver a la pista</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="rankBtn2">Ranking</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
 <dialog id="mapBox"><div class="top"><h2>Mapa de Bogo</h2><button id="mapClear">Quitar ruta</button><button class="close">Cerrar</button></div><div class="mapa"><canvas id="bigMap" aria-label="Mapa de la ciudad. También puedes elegir el lugar en la lista."></canvas><div><p id="mapNote" role="status"></p><ul id="places"></ul></div></div></dialog>
 <dialog id="rankBox"><h2>Ranking de duelos</h2><p id="rankMine"></p><table><thead><tr><th scope="col">Puesto</th><th scope="col">Piloto</th><th scope="col">Ganados</th><th scope="col">Perdidos</th></tr></thead><tbody id="rankRows"></tbody></table><p id="rankNote" class="fine" role="status"></p><div class="row"><button class="main" id="rankClose">Cerrar</button></div></dialog>
 <dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><p id="rTale" hidden></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>

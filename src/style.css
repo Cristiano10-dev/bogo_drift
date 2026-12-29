@@ -213,3 +213,6 @@ body[data-scene=on] #escSkip{display:block;position:absolute;top:calc(2vh + var(
 @media (max-width:860px) and (min-height:521px){body[data-scene=on] #escena::after{height:23vh}body[data-scene=on] #subs{bottom:calc(5vh + var(--safe-b))}#subs{bottom:calc(270px + var(--safe-b))}}
 @media (max-height:520px){#subs{bottom:auto;top:calc(64px + var(--safe-t));max-width:min(48vw,440px);padding:7px 14px}#subText{font-size:15px}#subWho{font-size:13px}body[data-scene=on] #subs{top:auto;bottom:calc(1.5vh + var(--safe-b));max-width:86vw}body[data-scene=on] #escena::after{height:21vh}body[data-scene=on] #escena::before{height:7vh}}
 @media (prefers-reduced-motion:reduce){#escena::before,#escena::after{transition:none}}
+/* Sin zoom por gestos: sólo se permite deslizar dentro de los paneles */
+html{touch-action:none}button,label,a,input{touch-action:pan-y}#touch button,#pauseBtn,#camBtn,#mapBtn{touch-action:none}html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body.touch #keys{display:none}

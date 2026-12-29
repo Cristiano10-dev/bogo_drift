@@ -1,6 +1,8 @@
 // Mapa físico de la pista: altura, tipo de superficie y distancia a obstáculos en una rejilla regular.
 export const ROAD = 1, KERB = 2, OFF = 3, PARK = 4; // PARK: pasto o arena donde también se puntúa
 
+const STEP = .9; // más que esto entre dos puntos vecinos es una pared, no una pendiente
+
 export class TrackMap {
   constructor(buf, line) {
     const h = new Float32Array(buf, 0, 7);
@@ -21,6 +23,10 @@ export class TrackMap {
     return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + this.w] * (1 - u) + a[k + this.w + 1] * u) * v;
   }
   height(x, z) { return this.y0 + this.#lerp(this.hgt, x, z) / 200; }
+  // Piso para algo que está a la altura `y`: detrás de una pared el mapa guarda el techo o la montaña, y eso no se pisa
+  floor(x, z, y) { const h = this.height(x, z); return Math.abs(h - y) > STEP ? y : h; }
+  // Hasta dónde llega la vista entre dos puntos sin meterse en el terreno (0 a 1), en pasos cortos
+  reach(x0, y0, z0, x1, y1, z1) { const n = Math.max(4, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .4)); for (let i = 1; i <= n; i++) { const k = i / n; if (this.height(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k) > y0 + (y1 - y0) * k + .15) return Math.max(0, (i - 2) / n); } return 1; }
   dist(x, z) { return this.#lerp(this.dst, x, z) * 0.04; }
   surface(x, z) {
     const i = Math.round((x - this.x0) / this.cell), j = Math.round((z - this.z0) / this.cell);

@@ -83,3 +83,17 @@ test('choque en línea: cada equipo mueve lo suyo, el golpe se reparte y el reci
   const nu = mk(0, 5, {}), o = mk(1, 0); for (let t = 0; t < 4; t += STEP) assert.equal(touch(nu, o, nu.m, STEP), 0); // encima al aparecer: no salta
   o.z = 40; for (let t = 0; t < .2; t += STEP) touch(nu, o, nu.m, STEP); o.z = 4.2; assert.ok(touch(nu, o, nu.m, STEP) > 1);
 });
+
+test('contra una pared o dentro de un túnel, el auto y la cámara no saltan al techo', () => {
+  for (const id of ['nevado', 'ciudad', 'canon', 'bosque']) {
+    const T = TRACKS.find((t) => t.id === id), b = zlib.gunzipSync(fs.readFileSync(new URL(`../public/tracks/${id}.map.bin`, import.meta.url))), m = new TrackMap(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), T.line), L = m.line, n = L.length;
+    for (let i = 0; i < n; i += 24) for (const s of [-1, 1]) {
+      const p = L[i], q = L[(i + 1) % n], y = Math.atan2(q[0] - p[0], q[1] - p[1]) + s * .8, c = new Car(CARS[2], m); c.reset(p[0], p[1], y); c.vx = Math.sin(y) * 26; c.vz = Math.cos(y) * 26;
+      for (let k = 0, h = c.y; k < 200; k++) {
+        const x0 = c.x, z0 = c.z; c.step({ steer: 0, throttle: 1, brake: 0, hand: 0 }, STEP); const d = Math.hypot(c.x - x0, c.z - z0); assert.ok(c.y - h < .5 + d * 1.6, `${id} ${i}: subió ${(c.y - h).toFixed(1)} m`); h = c.y; if (k % 8) continue;
+        const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw); for (const [f, o] of [[1.3, .75], [1.3, -.75], [-1.3, .75], [-1.3, -.75]]) assert.ok(Math.abs(m.floor(c.x + sy * f + cy * o, c.z + cy * f - sy * o, c.y) - c.y) <= .9);
+        const r = m.reach(c.x, c.y + 1.2, c.z, c.x - sy * 6, c.y + 2, c.z - cy * 6); if (r > .3) assert.ok(m.height(c.x - sy * 6 * r, c.z - cy * 6 * r) < c.y + 2.2, `${id} ${i}: cámara en el techo`);
+      }
+    }
+  }
+});

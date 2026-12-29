@@ -12,6 +12,7 @@ import { Crowd } from './crowd.js';
 import { Replay } from './replay.js';
 import { Air } from './air.js';
 import { Parked } from './parked.js';
+import { noZoom } from './zoom.js';
 import { Items, KINDS } from './items.js';
 import { Duel } from './duel.js';
 import { Pickups } from './pickups.js';
@@ -24,6 +25,7 @@ import { Cine } from './cine.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+noZoom();
 const RAD = 180 / Math.PI, MODES = [{ id: 'free', name: 'Libre', note: 'Ciudad Bogo, en línea' }, { id: 'story', name: 'Historia', note: 'Gana y compra autos', laps: 3 }, { id: 'timed', name: '90 seg', note: 'Suma puntos', secs: 90 }, { id: 'race', name: 'Carrera', note: 'Contra rivales', laps: 3 }];
 const laps = () => tale() ? story.at.laps : track.laps ?? mode.laps; // los circuitos largos se corren a una vuelta
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bogo-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } } };
@@ -312,7 +314,7 @@ $('sliders').oninput = (e) => { custom = { ...custom, [e.target.id.slice(2)]: e.
 const ambNow = () => tale() ? story.at.amb : track.amb ? store.get('amb-' + track.id, track.amb) : amb;
 world.ambience = ambNow(); setupUi(); trio('repSet', 'rep', [{ id: 'si', name: 'Sí' }, { id: 'no', name: 'No' }], repOn ? 'si' : 'no', (v) => { repOn = v === 'si'; store.set('rep', repOn); }); trio('vozSet', 'voz', [{ id: 'si', name: 'Sí' }, { id: 'no', name: 'No' }], vozOn ? 'si' : 'no', (v) => { vozOn = v === 'si'; store.set('voz', vozOn); }); trio('gfx', 'gfxq', [{ id: '2', name: 'Alta' }, { id: '1', name: 'Media' }, { id: '0', name: 'Básica' }], String(quality), (v) => { store.set('gfx', +v); $('gfxNote').hidden = +v === quality; }); document.querySelectorAll('.setup').forEach((b) => { b.onclick = () => $('setup').showModal(); }); $('setupClose').onclick = () => { $('setup').close(); if (store.get('gfx', quality) !== quality) location.reload(); };
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); const again = () => { if (net.city) { go({ left: 0, hold: 0 }); return; } if (net.active && !net.host) return; if (net.active) net.start(mode.secs); else go({ left: mode.secs ?? 0, hold: 0 }); };
-$('restart').onclick = again; $('exit').onclick = garage; $('exit2').onclick = leave; $('again').onclick = again;
+$('respawn').onclick = () => { pause(false); respawn(); }; $('restart').onclick = again; $('exit').onclick = garage; $('exit2').onclick = leave; $('again').onclick = again;
 $('mute').onclick = () => { sound.mute(!sound.muted); $('mute').textContent = sound.muted ? 'Activar sonido' : 'Silenciar'; };
 $('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara (la última es de cine)'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['T', 'Ver el ranking de duelos'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
 $('credits').onclick = () => $('creditsBox').showModal(); $('creditsClose').onclick = () => $('creditsBox').close();
@@ -434,7 +436,7 @@ const hud = {
       const a = clamp(car.beta * RAD / 60, -1, 1) * 50; const g = $('arc').style; g.strokeDasharray = `${Math.abs(a)} 200`; g.strokeDashoffset = -(a > 0 ? 50 - a : 50);
     } else this.w = 60;
     t('kmh', String(Math.round(car.speed * 3.6))); t('gear', car.reverse ? 'R' : String(car.gear)); $('rpm').style.transform = `scaleX(${car.rpm.toFixed(3)})`; $('rpm').parentElement.classList.toggle('red', car.rpm > .88);
-    if (mode.laps) { t('clock', clockText(raceT)); const st = standings(); t('lap', `Puesto ${st.findIndex((e) => e.me) + 1} de ${st.length}. Vuelta ${Math.min(laps(), prog.lap)} de ${laps()}`); if (prog.off > 32 && !fin) { t('hint', 'Te saliste del circuito. Pulsa R para volver.'); hintT = .5; } $('clock').parentElement.classList.remove('low'); } else t('lap', map.deep ? map.where(car.x, car.z, car.y) : '');
+    if (mode.laps) { t('clock', clockText(raceT)); const st = standings(); t('lap', `Puesto ${st.findIndex((e) => e.me) + 1} de ${st.length}. Vuelta ${Math.min(laps(), prog.lap)} de ${laps()}`); if (prog.off > 32 && !fin) { t('hint', `Te saliste del circuito. ${document.body.classList.contains('touch') ? 'Toca Pausa y Volver a la pista' : 'Pulsa R para volver'}.`); hintT = .5; } $('clock').parentElement.classList.remove('low'); } else t('lap', map.deep ? map.where(car.x, car.z, car.y) : '');
     if (mode.secs) { clock = Math.max(0, clock); t('clock', `${Math.floor(clock / 60)}:${String(Math.ceil(clock) % 60).padStart(2, '0')}`); $('clock').parentElement.classList.toggle('low', clock < 11); } else if (!mode.laps) t('clock', !net.city ? '' : !net.online ? 'Conectando…' : net.players.length > 1 ? `${net.players.length} en la ciudad` : 'En línea');
     t('count', hold > 0 ? String(Math.ceil(hold)) : ''); this.bt = (this.bt ?? 0) - dt; if (this.bt < 0) { this.bt = .25; board(); }
     way.update(dt); duelUi(); tripUi(); if (items) { const F = [...items.on], ul = $('fx'); while (ul.children.length > F.length) ul.lastChild.remove(); F.forEach(([k, s], i) => { const li = ul.children[i] ?? ul.appendChild(document.createElement('li')), v = `${KINDS[k].name} ${Math.ceil(s)}`; if (li.textContent !== v) li.textContent = v; li.style.setProperty('--c', KINDS[k].color); li.style.setProperty('--p', s / KINDS[k].secs); }); }
@@ -510,8 +512,8 @@ function camera(p, dt, st = car) {
   if (!camPos) { camYaw = want; camPos = new THREE.Vector3(); camY = at.y; look.set(p.x, at.y + .9, p.z); }
   camYaw += Math.atan2(Math.sin(want - camYaw), Math.cos(want - camYaw)) * (1 - Math.exp(-dt * 6.5)); camY += (at.y - camY) * (1 - Math.exp(-dt * 9));
   // Bajo techo la cámara no atraviesa paredes: se acerca de golpe y se aleja despacio
-  if (map.deep) { const k = map.sight(p.x, at.y + 1.2, p.z, p.x - Math.sin(camYaw) * dist, camY + hgt, p.z - Math.cos(camYaw) * dist); near = k < near ? k : near + (k - near) * (1 - Math.exp(-dt * 3)); } else near = 1;
-  camPos.set(p.x - Math.sin(camYaw) * dist * near, camY + 1.2 + (hgt - 1.2) * (.45 + .55 * near), p.z - Math.cos(camYaw) * dist * near); camPos.y = Math.max(camPos.y, map.height(camPos.x, camPos.z, camPos.y - 1) + 1.0);
+  if (map.deep) { const k = map.sight(p.x, at.y + 1.2, p.z, p.x - Math.sin(camYaw) * dist, camY + hgt, p.z - Math.cos(camYaw) * dist); near = k < near ? k : near + (k - near) * (1 - Math.exp(-dt * 3)); } else { const k = Math.max(.22, map.reach(p.x, at.y + 1.2, p.z, p.x - Math.sin(camYaw) * dist, camY + hgt, p.z - Math.cos(camYaw) * dist)); near = k < near ? k : near + (k - near) * (1 - Math.exp(-dt * 3)); }
+  camPos.set(p.x - Math.sin(camYaw) * dist * near, camY + 1.2 + (hgt - 1.2) * (.45 + .55 * near), p.z - Math.cos(camYaw) * dist * near); { const h = map.height(camPos.x, camPos.z, camPos.y - 1); if (map.deep || h < camPos.y + .6) camPos.y = Math.max(camPos.y, h + (map.deep || near > .5 ? 1 : .4)); }
   shake = Math.max(0, shake - dt * 2.6); const k = shake * shake * .35 + (car.offroad ? Math.min(.02, car.speed * .001) : 0);
   cam.position.copy(camPos).add(new THREE.Vector3((Math.random() - .5) * k, (Math.random() - .5) * k, (Math.random() - .5) * k));
   look.set(p.x + Math.sin(camYaw) * 3.2, camY + .95, p.z + Math.cos(camYaw) * 3.2); cam.lookAt(look); fov((innerWidth < innerHeight ? 74 : 58) + Math.min(16, car.speed * .34), dt);
