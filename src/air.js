@@ -1,0 +1,26 @@
+// Partículas del aire: pétalos en Tokio, polen y hojas de día, llovizna de noche; y chispas al golpear.
+import * as THREE from 'three';
+
+const N = 420, RAIN = 900, SP = 160, BOX = 36;
+export class Air {
+  constructor(scene, quality) {
+    this.on = quality > 0; if (!this.on) return; this.t = 0; const rnd = (n, k) => Float32Array.from({ length: n * k }, () => Math.random());
+    const U = this.u = { cam: { value: new THREE.Vector3() }, time: { value: 0 }, box: { value: BOX }, tint: { value: new THREE.Color() }, px: { value: 800 }, amt: { value: 1 }, petal: { value: 0 } };
+    const wrap = 'vec3 W(vec3 p){vec3 q=mod(p-cam+box*.5,box)-box*.5;return q+cam;}';
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(rnd(N, 3), 3));
+    this.dust = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: `uniform vec3 cam;uniform float time,box,px,petal,amt;varying float a,r;${wrap}void main(){vec3 s=position;vec3 p=s*box+vec3(time*(.5+s.y),-time*mix(.12,.9,petal)*(.6+s.x),time*.35*(s.z-.3));p.x+=sin(time*1.7+s.y*40.)*.6;p.z+=cos(time*1.3+s.x*40.)*.6;p=W(p);r=time*(1.+s.x*3.)+s.z*6.;vec4 m=viewMatrix*vec4(p,1.);float d=-m.z;a=amt*smoothstep(box*.5,box*.3,d)*smoothstep(.6,2.,d)*step(.15,p.y);gl_PointSize=max(1.,mix(.012+.014*s.y,.085,petal)*px/max(d,.4));gl_Position=projectionMatrix*m;}`,
+      fragmentShader: 'uniform vec3 tint;uniform float petal;varying float a,r;void main(){vec2 p=gl_PointCoord-.5;float c=cos(r),s=sin(r);p=mat2(c,-s,s,c)*p;p.y*=mix(1.,1.4+1.2*abs(sin(r*.7)),petal);float k=smoothstep(.5,.34,length(p));if(k*a<.01)discard;gl_FragColor=vec4(tint*(.85+.3*sin(r)),k*a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+    const h = new THREE.BufferGeometry(), q = new Float32Array(RAIN * 6), e = new Float32Array(RAIN * 2); for (let i = 0; i < RAIN; i++) { const v = [Math.random(), Math.random(), Math.random()]; q.set([...v, ...v], i * 6); e[i * 2 + 1] = 1; } h.setAttribute('position', new THREE.BufferAttribute(q, 3)); h.setAttribute('end', new THREE.BufferAttribute(e, 1));
+    this.rainU = { ...U, amt: { value: 0 }, tint: { value: new THREE.Color('#a9bfe0') } }; this.rain = new THREE.LineSegments(h, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: this.rainU, vertexShader: `uniform vec3 cam;uniform float time,box,amt;attribute float end;varying float a;${wrap}void main(){vec3 s=position;vec3 p=W(s*box+vec3(time*1.6,-time*(13.+s.x*4.),0.));p+=vec3(-.05,.42,0.)*end;vec4 m=viewMatrix*vec4(p,1.);a=amt*(1.-end*.8)*smoothstep(18.,6.,-m.z)*smoothstep(.5,1.6,-m.z);gl_Position=projectionMatrix*m;}`, fragmentShader: 'uniform vec3 tint;varying float a;void main(){gl_FragColor=vec4(tint,a);\n#include <colorspace_fragment>\n}' }));
+    // Chispas: trazos cortos que rebotan
+    this.sp = Array.from({ length: SP }, () => ({ l: 0 })); this.si = 0; const k = new THREE.BufferGeometry(); this.pos = new THREE.BufferAttribute(new Float32Array(SP * 6), 3); this.col = new THREE.BufferAttribute(new Float32Array(SP * 6), 3); k.setAttribute('position', this.pos); k.setAttribute('color', this.col); this.sparks = new THREE.LineSegments(k, new THREE.LineBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }));
+    for (const m of [this.dust, this.rain, this.sparks]) { m.frustumCulled = false; m.renderOrder = 6; m.layers.set(1); scene.add(m); }
+  }
+  // Lugar y hora: qué flota en el aire
+  dress(track, amb) { if (!this.on) return; const T = track.id === 'tokio', n = amb === 'night'; this.u.petal.value = T ? 1 : 0; this.u.tint.value.set(T ? '#f6b9cf' : amb === 'sunset' ? '#ffd9a0' : '#e9e6c8').multiplyScalar(n ? .35 : 1); this.u.amt.value = T ? .9 : n ? 0 : .55; this.wet = track.city && n ? 1 : 0; }
+  burst(x, y, z, vx, vz, force) { if (!this.on) return; for (let i = 0, n = Math.min(60, 8 + force * 3); i < n; i++) { const a = Math.random() * 6.283, v = 1.5 + Math.random() * force * .55; Object.assign(this.sp[this.si = (this.si + 1) % SP], { x, y: y + Math.random() * .3, z, vx: vx * .3 + Math.cos(a) * v, vy: 1 + Math.random() * 4.5, vz: vz * .3 + Math.sin(a) * v, l: .35 + Math.random() * .6 }); } }
+  update(dt, camera, height, floor, roofed) {
+    if (!this.on) return; this.t += dt; const U = this.u; U.time.value = this.t % 3000; U.cam.value.copy(camera.position); U.px.value = height * camera.projectionMatrix.elements[5] * .5; const A = this.rainU.amt; A.value += ((this.wet && !roofed ? .34 : 0) - A.value) * Math.min(1, dt * 4); this.rain.visible = A.value > .01; this.dust.visible = U.amt.value > 0 && !roofed;
+    const P = this.pos.array, C = this.col.array; let live = false; this.sp.forEach((s, i) => { const j = i * 6; if (s.l <= 0) { if (C[j]) C.fill(0, j, j + 6); return; } live = true; s.l -= dt; s.vy -= 11 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; if (s.y < floor + .03) { s.y = floor + .03; s.vy *= -.4; s.vx *= .7; s.vz *= .7; } P.set([s.x, s.y, s.z, s.x - s.vx * .03, s.y - s.vy * .03, s.z - s.vz * .03], j); const b = Math.min(1, s.l * 3) * 5; C.set([b, b * .5, b * .14, 0, 0, 0], j); }); this.sparks.visible = live; if (live) this.pos.needsUpdate = this.col.needsUpdate = true;
+  }
+}

@@ -188,3 +188,4 @@ body[data-cam=cine] .live{top:8.5vh}body[data-cam=cine] #pts{font-size:clamp(34p
 #rep{display:none;position:fixed;left:calc(26px + var(--safe-l));bottom:calc(9.5vh + var(--safe-b));color:#fff;text-shadow:0 1px 8px #000c;z-index:5;pointer-events:none}body[data-rep=on] #rep{display:block}#rep b{display:inline-block;background:var(--hot);padding:3px 12px;border-radius:7px;font-size:15px;text-shadow:none}#rep p{font-size:clamp(26px,4vw,46px);font-weight:900;font-stretch:125%;line-height:1.05;margin:8px 0 4px}#rep small{font-size:14px}
 body[data-rep=on] #hud>*,body[data-rep=on] :is(#duel,#trip,#mapBtn,#camBtn,#touch,#pauseBtn){visibility:hidden}body[data-rep=on] #hud::before,body[data-rep=on] #hud::after{height:7vh}
 @media (min-width:861px){#fx{left:calc(18px + var(--safe-l));bottom:calc(208px + var(--safe-b))}}
+#setup .trio+h2,#setup .note+h2{margin-top:22px}

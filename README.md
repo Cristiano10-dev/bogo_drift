@@ -40,6 +40,9 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - **Ítems**: drift x2 (60 s), drift x3 (25 s), turbo, escudo y puntos (`src/items.js`).
   - **Medellín y Tokio**: en cada salida el juego pregunta si quieres viajar y, si aceptas, se maneja por una carretera hasta la otra ciudad.
   - **Público** en calles, tribunas, curvas y ventanas (`src/crowd.js`) y **repeticiones** tras un choque fuerte o un drift de más de 8.000 puntos (`src/replay.js`; se apagan en Ayuda de drift).
+  - **Física del público** (`src/ragdoll.js`): cuerpos articulados con músculos que buscan el equilibrio, se protegen al caer, ruedan, se levantan y vuelven a su puesto. Hasta 10 a la vez (4 en calidad Básica).
+  - **Imagen** (`src/post.js`, `src/mats.js`, `src/paint.js`, `src/trees.js`, `src/air.js`): ruido procedural, mapas de relieve y aspereza, cielo HDRI, reflejo planar en piso mojado, luz volumétrica, resplandor, desenfoque de movimiento, partículas y color de cine. Se elige Alta, Media o Básica en Ayuda de drift.
+  - Cielos: [Poly Haven](https://polyhaven.com), CC0 (*Blouberg Sunrise 2*, *Venice Sunset* y *Moonless Golf*), recortados con `tools/make-sky.mjs`.
   - Los planos están en `src/cities`: de ahí salen la física por niveles (`src/city.js`) y los modelos (`node tools/make-city.mjs bogo|medellin|tokio|andes|mar`). Si cambias un plano, vuelve a generar su GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.
   - Solo en Libre los autos chocan entre sí (`touch` en `src/race.js`): cada equipo mueve solo el suyo. Al aparecer hay 2,5 s en que se atraviesan, con el nombre atenuado.

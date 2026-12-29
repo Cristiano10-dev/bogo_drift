@@ -19,7 +19,7 @@ export class Fx {
     this.mp = new THREE.BufferAttribute(new Float32Array(Q * 12), 3).setUsage(THREE.DynamicDrawUsage); this.mc = new THREE.BufferAttribute(new Float32Array(Q * 16), 4).setUsage(THREE.DynamicDrawUsage);
     m.setAttribute('position', this.mp); m.setAttribute('color', this.mc); m.setIndex(new THREE.BufferAttribute(idx, 1));
     this.marks = new THREE.Mesh(m, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-    this.marks.frustumCulled = false; this.marks.renderOrder = 2; scene.add(this.marks); this.q = 0;
+    this.marks.frustumCulled = false; this.marks.renderOrder = 2; this.marks.layers.set(1); scene.add(this.marks); this.q = 0;
   }
   clear() { this.p.forEach((p) => { p.life = 0; }); this.mc.array.fill(0); this.mc.needsUpdate = true; }
   puff(x, y, z, vx, vz, power, color) {
