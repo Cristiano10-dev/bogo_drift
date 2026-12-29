@@ -1,7 +1,7 @@
 name: Publicar en GitHub Pages
 
+# El juego se publica en Vercel; esto queda sólo por si se quiere usar GitHub Pages a mano
 on:
-  push:
   workflow_dispatch:
 
 permissions:

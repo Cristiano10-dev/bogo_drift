@@ -5,7 +5,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { TrackMap, fetchBytes } from './map.js';
 import { CityMap } from './city.js';
 import { Post } from './post.js';
-import { real, shared, skyMat } from './mats.js';
+import { real, shared, skyMat, loadPhotos } from './mats.js';
 import { Trees } from './trees.js';
 import { finish } from './paint.js';
 
@@ -35,6 +35,7 @@ const CITY_MAT = {
   f_local: wall, f_ladrillo: wall, f_gris: wall, f_vidrio: wall,
   f_neon: (o) => { const m = wall(o); m.userData.lit.night = 1.25; return m; },
   aviso: (o) => lit(new THREE.MeshBasicMaterial({ name: 'aviso', map: o.map, vertexColors: true, toneMapped: false }), .8, 1.05, 1.5),
+  ventana: (o) => lit(new THREE.MeshLambertMaterial({ name: 'ventana', color: '#5b6b72', vertexColors: true, emissive: '#ffb765' }), 0, .3, .7), puerta: (o) => new THREE.MeshLambertMaterial({ name: 'puerta', vertexColors: true }),
   sign: (o) => lit(new THREE.MeshLambertMaterial({ name: 'sign', map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.emissiveMap }), .15, .4, .75),
   lit: () => lit(new THREE.MeshLambertMaterial({ name: 'lit', vertexColors: true, emissive: '#ffb765' }), 0, .45, .95),
   noche: () => lit(new THREE.MeshBasicMaterial({ name: 'noche', vertexColors: true, toneMapped: false }), .45, .9, 1.35),
@@ -43,7 +44,7 @@ const CITY_MAT = {
 };
 
 // Exposición, resplandor y reflejo de los autos según la hora
-const LOOKS = { day: { expo: 1.02, bloom: .07, car: .95, sun: 2.1, fill: 1.75 }, sunset: { expo: 1.2, bloom: .14, car: 1.1, sun: 2.2, fill: 1.6 }, night: { expo: 1.5, bloom: .2, car: 1.7, sun: 1, fill: 1 } };
+const LOOKS = { day: { expo: .98, bloom: .08, car: 1.1, sun: 3.3, fill: 1.25 }, sunset: { expo: 1.2, bloom: .14, car: 1.1, sun: 2.2, fill: 1.6 }, night: { expo: 1.5, bloom: .2, car: 1.7, sun: 1, fill: 1 } };
 
 export class World {
   // quality: 0 básica, 1 media, 2 alta
@@ -69,22 +70,23 @@ export class World {
     this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.lite || this.post ? 1.5 : 2) * this.scale);
+    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.lite ? 1.75 : 2) * this.scale);
     this.renderer.setSize(w, h, false); if (this.post) { const b = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.post.resize(b.x, b.y); } this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   // Resolución dinámica: mantiene la fluidez en equipos modestos
   adapt(ms) {
     if (ms > 200) return;
-    if (ms > 21) { this.slow++; this.fast = 0; } else { this.fast++; this.slow = Math.max(0, this.slow - 1); }
-    if (this.slow > 40 && this.post && this.scale < .8 && this.post.cut < 2) { this.post.cut++; this.slow = 0; return; } // primero se sueltan los efectos caros
-    if (this.slow > 40 && this.scale > 0.45) { this.scale = Math.max(0.45, this.scale - 0.12); this.slow = 0; this.resize(); }
-    if (this.fast > 900 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.fast = 0; this.resize(); }
+    // Primero se sueltan los efectos caros y después, poco, la resolución: nunca hasta verse borroso. Si la calidad se eligió a mano, casi no baja
+    const low = this.fixed ? .9 : .72; if (ms > (this.lite ? 30 : 24)) { this.slow++; this.fast = 0; } else { this.fast++; this.slow = Math.max(0, this.slow - 1); }
+    if (this.slow > 60 && this.post && this.post.cut < (this.fixed ? 1 : 2)) { this.post.cut++; this.slow = 0; return; }
+    if (this.slow > 60 && this.scale > low + .01) { this.scale = Math.max(low, this.scale - 0.1); this.slow = 0; this.resize(); } else if (this.slow > 400 && !this.told) { this.told = true; this.onSlow?.(); }
+    if (this.fast > 420 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.fast = 0; this.resize(); }
   }
   // Descarga y prepara un mapa sin mostrarlo: sirve para adelantar la ciudad a la que se va
   load(T, onBytes) { if (!this.tracks.has(T.id)) this.tracks.set(T.id, this.#build(T, onBytes).catch((e) => { this.tracks.delete(T.id); throw e; })); return this.tracks.get(T.id); }
   async #build(T, onBytes) {
     {
-      const [map, buf] = await Promise.all([T.city ? new CityMap(T.id) : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.glb ?? T.id}.glb`, onBytes)]);
+      const [map, buf] = await Promise.all([T.city ? new CityMap(T.id) : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.glb ?? T.id}.glb`, onBytes), this.quality && T.city ? loadPhotos(BASE) : null]);
       const g = await parse(buf), aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
       g.traverse((m) => {
         if (!m.isMesh) return;
@@ -161,7 +163,7 @@ export class World {
   }
   #volume(n) {
     if (this.quality < 2) return null; const V = this.vol ??= { sh: null, shM: this.sun.shadow.matrix, sunD: new THREE.Vector3(), sunC: new THREE.Color(), headP: new THREE.Vector3(), headD: new THREE.Vector3(), headK: 0, lamps: Array.from({ length: 8 }, () => new THREE.Vector4()) };
-    V.sh = this.sun.shadow.map?.depthTexture ?? null; V.sunD.copy(this.sunDir); V.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * { day: .26, sunset: .34, night: .4 }[this.ambience]); V.headK = n && this.car ? 1 : 0; if (V.headK) { this.car.group.localToWorld(V.headP.set(0, .7, 2.1)); V.headD.set(0, -.06, 1).transformDirection(this.car.group.matrixWorld); }
+    V.sh = this.sun.shadow.map?.depthTexture ?? null; V.sunD.copy(this.sunDir); V.sunC.copy(this.sun.color).multiplyScalar(this.sun.intensity * { day: .12, sunset: .26, night: .4 }[this.ambience]); V.headK = n && this.car ? 1 : 0; if (V.headK) { this.car.group.localToWorld(V.headP.set(0, .7, 2.1)); V.headD.set(0, -.06, 1).transformDirection(this.car.group.matrixWorld); }
     const N = this.lamps[0]?.visible ? this.nearLamps ?? [] : []; V.lamps.forEach((v, i) => { const q = N[i]; q ? v.set(q[1].x + Math.sin(q[1].yaw) * 2.1, 7.1, q[1].z + Math.cos(q[1].yaw) * 2.1, (n ? 1 : .35) * (1 - THREE.MathUtils.smoothstep(Math.sqrt(q[0]), 38, 60))) : v.set(0, 0, 0, 0); }); return V;
   }
   #scene(at) {

@@ -1,6 +1,5 @@
 // Cuerpos activos para el público: un muñeco articulado con músculos que intenta no caerse.
 // Da pasos para recuperar el equilibrio, mete las manos al caer, rueda hecho bolita, se queja, se levanta y vuelve a su puesto.
-import * as THREE from 'three';
 
 // 0 cabeza 1 cuello 2 cadera 3-4 hombros 5-6 codos 7-8 manos 9-10 caderas 11-12 rodillas 13-14 pies (izq, der)
 export const REST = [[0, 1.56, .01], [0, 1.4, 0], [0, .9, 0], [-.2, 1.34, 0], [.2, 1.34, 0], [-.25, 1.07, -.02], [.25, 1.07, -.02], [-.26, .82, .05], [.26, .82, .05], [-.1, .86, 0], [.1, .86, 0], [-.1, .47, .02], [.1, .47, .02], [-.1, .07, 0], [.1, .07, 0]];
@@ -65,22 +64,11 @@ export class Body {
   }
 }
 
-const PARTS = [[3, 5, .058, 1], [4, 6, .058, 1], [5, 7, .046, 0], [6, 8, .046, 0], [9, 11, .088, 2], [10, 12, .088, 2], [11, 13, .068, 2], [12, 14, .068, 2]], MAX = 10;
+const MAX = 10;
+// Lleva la cuenta de los cuerpos activos; quien los dibuja es el público (crowd.js)
 export class Ragdolls {
-  constructor(scene, max = MAX) {
-    this.max = max; this.L = []; const cap = new THREE.CapsuleGeometry(1, 1, 4, 10), ball = new THREE.SphereGeometry(1, 14, 10), mat = new THREE.MeshStandardMaterial({ roughness: .85 }); const mk = (g, n) => { const m = new THREE.InstancedMesh(g, mat, n * max); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * max * 3), 3); scene.add(m); return m; };
-    this.limb = mk(cap, PARTS.length + 1); this.ball = mk(ball, 10); this.m = new THREE.Matrix4(); this.a = new THREE.Vector3(); this.b = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.y = new THREE.Vector3(0, 1, 0);
-  }
-  add(p, ground, colors) { if (this.L.length >= this.max) return null; const b = new Body(p, ground, p.h ?? 1); b.colors = colors; b.p = p; this.L.push(b); return b; }
-  clear() { this.L.length = 0; this.limb.count = this.ball.count = 0; }
-  update(dt, cars, wall, eye, end) {
-    for (const b of this.L) b.step(dt, cars, wall); this.L = this.L.filter((b) => { const P = b.X[2]; if (!b.done && Math.hypot(P[0] - eye.x, P[2] - eye.z) < 130) return true; end(b); return false; });
-    let n = 0, k = 0; const D = new THREE.Vector3(), put = (mesh, i, c) => { mesh.setMatrixAt(i, this.m); mesh.setColorAt(i, c); }; const bone = (A, B, r, c, w = 1) => { D.subVectors(B, A); const l = D.length() || 1e-4; this.q.setFromUnitVectors(this.y, D.divideScalar(l)); this.a.addVectors(A, B).multiplyScalar(.5); this.m.compose(this.a, this.q, this.s.set(r * w, (l + r * 1.6) / 3, r)); put(this.limb, n++, c); }, ball = (p, r, c, q) => { this.m.compose(p, q ?? this.q.identity(), r); put(this.ball, k++, c); }, V = (x) => new THREE.Vector3(...x), S = (x, y, z) => new THREE.Vector3(x, y, z);
-    for (const b of this.L) { const X = b.X.map(V), [skin, shirt, pant, hair, shoe] = b.colors, z = b.k; for (const [i, j, r, c] of PARTS) bone(X[i], X[j], r * z, c === 0 ? skin : c === 1 ? shirt : pant);
-      // torso y cabeza orientados con los hombros y la columna
-      const up = X[1].clone().sub(X[2]).normalize(), rt = X[4].clone().sub(X[3]).normalize(), fw = rt.clone().cross(up).normalize(); rt.crossVectors(up, fw); const Q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, up, fw)), mid = X[1].clone().lerp(X[2], .42), hd = X[0].clone().sub(X[1]).normalize(), hf = rt.clone().cross(hd).normalize(), hq = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(hd.clone().cross(hf), hd, hf));
-      this.m.compose(mid, Q, S(.205 * z, .225 * z, .13 * z)); put(this.limb, n++, shirt); ball(X[2].clone().addScaledVector(up, .02), S(.165 * z, .13 * z, .13 * z), pant, Q); ball(X[0], S(.106 * z, .125 * z, .118 * z), skin, hq); ball(X[0].clone().addScaledVector(hd, .035 * z).addScaledVector(hf, -.022 * z), S(.118 * z, .112 * z, .122 * z), hair, hq); ball(X[1], S(.055, .07, .055), skin, Q);
-      for (const [h, e] of [[7, 5], [8, 6]]) ball(X[h].clone().lerp(X[e], -.12), S(.048, .056, .04), skin); for (const [f, kn] of [[13, 11], [14, 12]]) { const d = X[kn].clone().sub(X[f]).normalize(), r = d.clone().cross(fw).normalize(), ff = r.clone().cross(d).normalize().negate(); if (ff.dot(fw) < 0) ff.negate(); const w = r.crossVectors(d, ff); ball(X[f].clone().addScaledVector(ff, .05), S(.055, .05, .125), shoe, new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(w, d, ff))); } }
-    for (const [m, c] of [[this.limb, n], [this.ball, k]]) { m.count = c; m.visible = c > 0; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
-  }
+  constructor(max = MAX) { this.max = max; this.L = []; }
+  add(p, ground) { if (this.L.length >= this.max) return null; const b = new Body(p, ground, p.h ?? 1); b.p = p; b.slot = [...Array(this.max).keys()].find((i) => !this.L.some((q) => q.slot === i)); this.L.push(b); return b; }
+  clear() { this.L.length = 0; }
+  update(dt, cars, wall, eye, end) { for (const b of this.L) b.step(dt, cars, wall); this.L = this.L.filter((b) => { const P = b.X[2]; if (!b.done && Math.hypot(P[0] - eye.x, P[2] - eye.z) < 130) return true; end(b); return false; }); }
 }

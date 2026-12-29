@@ -45,6 +45,8 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - **Público** en calles, tribunas, curvas y ventanas (`src/crowd.js`) y **repeticiones** tras un choque fuerte o un drift de más de 8.000 puntos (`src/replay.js`; se apagan en Ayuda de drift).
   - **Física del público** (`src/ragdoll.js`): cuerpos articulados con músculos que buscan el equilibrio, se protegen al caer, ruedan, se levantan y vuelven a su puesto. Hasta 10 a la vez (4 en calidad Básica).
   - **Imagen** (`src/post.js`, `src/mats.js`, `src/paint.js`, `src/trees.js`, `src/air.js`): ruido procedural, mapas de relieve y aspereza, cielo HDRI, reflejo planar en piso mojado, luz volumétrica, resplandor, desenfoque de movimiento, partículas y color de cine. Se elige Alta, Media o Básica en Ayuda de drift.
+  - **Texturas fotográficas** (`public/tex`): asfalto, ladrillo y teja de [Poly Haven](https://polyhaven.com), y revoque, concreto, pasto y arena de [ambientCG](https://ambientcg.com). Todas CC0.
+  - **Personas** (`public/gente`, `src/people.js`): *Casual People*, de [vinish.dev](https://vinish.dev/free-3d-models/), CC BY 4.0, adaptadas con `tools/make-people.mjs`.
   - Cielos: [Poly Haven](https://polyhaven.com), CC0 (*Blouberg Sunrise 2*, *Venice Sunset* y *Moonless Golf*), recortados con `tools/make-sky.mjs`.
   - Los planos están en `src/cities`: de ahí salen la física por niveles (`src/city.js`) y los modelos (`node tools/make-city.mjs bogo|medellin|tokio|losangeles|dubai|andes|mar|desierto`). Si cambias un plano, vuelve a generar su GLB.
   - La ciudad no tiene anfitrión: todos publican apodo, auto y posición en los relevos MQTT públicos de `src/relay.js`. Sin relevo se puede manejar solo y el juego reintenta la conexión.
@@ -68,10 +70,9 @@ Monte Sakura y Puerto Industrial son originales y se generan con `node tools/mak
 
 El resto son de sus autores en Sketchfab (lista completa con licencias en `src/data.js` y en Créditos dentro del juego). **Mona Lisa S15, Supra Itasha y Cougar Circuit son de uso no comercial (CC BY-NC / BY-NC-SA).**
 
-## Publicar en GitHub Pages
+## Publicar
 
-1. En GitHub: **Settings → Pages → Source: GitHub Actions** (una sola vez).
-2. En **Actions → Publicar en GitHub Pages**, pulsa **Run workflow**. Después se publica solo con cada push a la rama principal.
+El juego está en Vercel (https://bogo-drift.vercel.app), que se actualiza con cada push a la rama principal. El flujo de GitHub Pages sólo corre a mano desde Actions.
 
 Skyline R34, RX-7 FD, RX-7 FC, Silvia S14, 911 Turbo, NSX, MX-5, Civic, Impreza, Challenger y Cedric (todos CC BY 4.0) se tomaron de las versiones ya adaptadas en [shahidfoy/TheOpenSpace](https://github.com/shahidfoy/TheOpenSpace) (`public/cars`) y se volvieron a optimizar con `tools/prep-car.mjs`. Las marcas y nombres pertenecen a sus fabricantes; el juego no tiene relación con ellos.
 

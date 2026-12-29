@@ -11,6 +11,7 @@ import { ROAD } from './map.js';
 import { Crowd } from './crowd.js';
 import { Replay } from './replay.js';
 import { Air } from './air.js';
+import { Parked } from './parked.js';
 import { Items, KINDS } from './items.js';
 import { Duel } from './duel.js';
 import { Pickups } from './pickups.js';
@@ -27,7 +28,10 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-'
 
 let items = null;
 const lite = matchMedia('(pointer:coarse)').matches;
-const quality = store.get('gfx', lite ? 0 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), sound = new Sound(), score = new DriftScore();
+const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), sound = new Sound(), score = new DriftScore();
+parked.load().catch((e) => console.error('estacionados', e)); crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
+// Si la calidad se eligió a mano se respeta; si el equipo no alcanza, se avisa una vez
+world.fixed = store.get('gfx', null) !== null; world.onSlow = () => news('Tu equipo va justo. Puedes bajar Gráficos en Ayuda de drift', 'bad');
 // El modo libre es la ciudad: siempre se empieza ahí, con un auto al azar. Las demás pistas quedan para 90 seg, carrera y salas privadas
 let pista = TRACKS.find((t) => t.id === store.get('track')) ?? TRACKS[0], track = CITY, mode = MODES[0], carIdx = 0;
 const cityOn = () => mode.id === 'free' && (!net.active || net.city), ownCar = () => Math.max(0, CARS.findIndex((c) => c.id === store.get('car')));
@@ -40,7 +44,7 @@ const tint = new THREE.Color(), dust = new THREE.Color();
 const show = (s) => { screen = s; document.body.dataset.screen = s; };
 
 // ---------- Carga ----------
-const SIZE = { chaser: 1.46e6, r33: 1.04e6, evo3: 0.20e6, evox: 0.52e6, eclipse: 0.99e6, a90p: 0.55e6, a90: 4.52e6, r35n: 1.96e6, datsun240k: 1.09e6, civicr: 1.85e6, civic22: 0.72e6, g80: 4.53e6, m4comp: 5.92e6, m340: 2.31e6, boss302: 2.17e6, mustang: 1.75e6, zl1: 0.96e6, camaross: 0.79e6, chal70: 2.80e6, c8w: 1.69e6, c4s: 1.10e6, lp700: 1.00e6, losangeles: 6.97e6, dubai: 7.34e6, desierto: 1.29e6, pacifico: .73e6, oriente: .73e6, bogo: 9.92e6, medellin: 10e6, tokio: 10.5e6, andes: 1.43e6, mar: .73e6, regreso: .73e6, cougar: 7.63e6, uluru: 3.46e6, sakura: 5.81e6, puerto: 3.67e6, nevado: 3.14e6, ciudad: 1.64e6, canon: 1.59e6, bosque: 2.65e6, monalisa: 1.74e6, ae86: 2.86e6, jzx100: 0.62e6, s15: 3.22e6, supra: 3.18e6, supra_tuned: 1.83e6, supra_ff: 0.57e6, r34: 0.77e6, rx7: 0.69e6, fc: 0.55e6, s14: 0.18e6, p930: 0.54e6, nsx: 0.59e6, mx5: 0.39e6, civic: 1.38e6, wrx: 0.20e6, challenger: 0.81e6, cedric: 0.52e6, e30: 1.30e6, e30s: 1.25e6, e36s: 1.62e6, e34: 0.72e6, e39: 0.92e6, e92: 1.75e6, f22: 1.75e6, m4: 1.38e6, g82: 1.17e6, m4csl: 1.00e6, evo6: 1.33e6, rwb: 2.10e6, camaro: 1.22e6, gt500: 1.07e6, charger: 2.73e6, f40: 0.76e6, c8: 1.95e6, r34v: 1.30e6, satsuma: 2.39e6 };
+const SIZE = { chaser: 1.46e6, r33: 1.04e6, evo3: 0.20e6, evox: 0.52e6, eclipse: 0.99e6, a90p: 0.55e6, a90: 4.52e6, r35n: 1.96e6, datsun240k: 1.09e6, civicr: 1.85e6, civic22: 0.72e6, g80: 4.53e6, m4comp: 5.92e6, m340: 2.31e6, boss302: 2.17e6, mustang: 1.75e6, zl1: 0.96e6, camaross: 0.79e6, chal70: 2.80e6, c8w: 1.69e6, c4s: 1.10e6, lp700: 1.00e6, losangeles: 7.28e6, dubai: 6.91e6, desierto: 1.29e6, pacifico: .73e6, oriente: .73e6, bogo: 10.41e6, medellin: 10.13e6, tokio: 10.63e6, andes: 1.43e6, mar: .73e6, regreso: .73e6, cougar: 7.63e6, uluru: 3.46e6, sakura: 5.81e6, puerto: 3.67e6, nevado: 3.14e6, ciudad: 1.64e6, canon: 1.59e6, bosque: 2.65e6, monalisa: 1.74e6, ae86: 2.86e6, jzx100: 0.62e6, s15: 3.22e6, supra: 3.18e6, supra_tuned: 1.83e6, supra_ff: 0.57e6, r34: 0.77e6, rx7: 0.69e6, fc: 0.55e6, s14: 0.18e6, p930: 0.54e6, nsx: 0.59e6, mx5: 0.39e6, civic: 1.38e6, wrx: 0.20e6, challenger: 0.81e6, cedric: 0.52e6, e30: 1.30e6, e30s: 1.25e6, e36s: 1.62e6, e34: 0.72e6, e39: 0.92e6, e92: 1.75e6, f22: 1.75e6, m4: 1.38e6, g82: 1.17e6, m4csl: 1.00e6, evo6: 1.33e6, rwb: 2.10e6, camaro: 1.22e6, gt500: 1.07e6, charger: 2.73e6, f40: 0.76e6, c8: 1.95e6, r34v: 1.30e6, satsuma: 2.39e6 };
 async function loadTrack() {
   show('load'); $('loadText').textContent = track.city ? `Entrando a ${track.name}` : `Cargando ${track.name}`; mark();
   let got = 0; const all = SIZE[track.id] + SIZE[CARS[carIdx].id], on = (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; };
@@ -53,7 +57,7 @@ async function loadTrack() {
 }
 // Lo que depende del mapa: ítems, público, minimapa, metas y ambiente
 const mark = () => { document.body.dataset.place = track.id; document.body.dataset.town = track.city ? 'on' : ''; world.ambience = ambNow(); };
-function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
+function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); parked.build(map); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
 async function pickCar(i, on) {
   carIdx = (i + CARS.length) % CARS.length; if (!cityOn()) store.set('car', CARS[carIdx].id); if (net.active && net.players[net.slot]?.car !== CARS[carIdx].id) net.setCar(CARS[carIdx].id); if (screen === 'menu') menuUi();
   const v = await world.setCar(CARS[carIdx].id, on); view = v; if (car) { car.spec = CARS[carIdx]; }
@@ -510,7 +514,7 @@ function frame(now) {
   if (map.deep) { joyT = Math.max(0, joyT - dt); const joy = joyT > 0 ? 1 : score.active ? Math.min(.85, score.points / 5000) : 0, near = crowd.update(dt, world, [E, ...[...net.remotes.values()].map((r) => r.pos).filter(Boolean)], joy); sound.crowd(live ? Math.min(1, near / 60) * (.12 + joy) : 0); } else sound.crowd(0);
   if (shot?.done) stopReplay();
   if (live || screen === 'play' && net.active) { fx.update(rt, world.renderer.domElement.height); hud.update(dt); world.adapt(ms); }
-  pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (!paused || net.active) camera(Q, dt, E); rivals.tags(); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
+  pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (!paused || net.active) camera(Q, dt, E); rivals.tags(); parked.update(dt, world.camera); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
 }
 window.bogo = { crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
 carIdx = cityCar(); setCam([0, 1, 2, 3].includes(store.get('cam')) ? store.get('cam') : 0); requestAnimationFrame(frame); loadTrack();

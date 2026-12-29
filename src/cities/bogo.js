@@ -29,7 +29,7 @@ const vias = makeVias({
 const BARRIO = [['Suba', -250, -460, 'casa'], ['Engativá', -450, -430, 'casa'], ['Usaquén', 290, -480, 'casa'], ['El Chicó', 130, -350, 'fino'], ['Centro Financiero', 300, -330, 'vidrio'], ['Los Héroes', -110, -350, 'medio'], ['Chapinero', 130, -205, 'medio'], ['Rosales', 320, -170, 'fino'], ['Teusaquillo', -60, -90, 'casa'], ['Salitre', -240, -100, 'fino'], ['Modelia', -450, 60, 'casa'], ['Corferias', -210, 60, 'medio'], ['Centro Internacional', 150, 10, 'vidrio'], ['La Macarena', 310, 0, 'casa'], ['Centro', 140, 110, 'alto'], ['La Candelaria', 320, 220, 'colonial'], ['Kennedy', -330, 330, 'medio'], ['Puente Aranda', -170, 290, 'bajo'], ['Los Mártires', -20, 230, 'medio'], ['Restrepo', 110, 460, 'casa'], ['San Cristóbal', 310, 450, 'casa'], ['Ciudad Bolívar', -290, 470, 'casa']];
 const barrio = (x, z) => BARRIO.reduce((a, b) => Math.hypot(b[1] - x, b[2] - z) < Math.hypot(a[1] - x, a[2] - z) ? b : a);
 function plan() {
-  const b = builder(1538, [], { lim, vias }), { P, R, box, cyl, kick, garage, limits, park, wood, meet, put, crowd, arena, rows, fits, lampsVia, piers, islands, keep, pick } = b, { paths } = P;
+  const b = builder(1538, [], { lim, vias }), { P, R, box, cyl, kick, garage, limits, park, wood, meet, put, crowd, arena, rows, curb, fits, lampsVia, piers, islands, keep, pick } = b, { paths } = P;
   garage({ name: 'Parqueadero El Dorado', x: -350, z: 42, w: 104, d: 66, n: 4, rows: [-15, 0, 15], look: 'gris', swap: 1 });
   garage({ name: 'Obra La Sabana', x: -205, z: 226, w: 66, d: 46, n: 3, rows: [-5, 5], gap: 1, look: 'obra' });
   garage({ name: 'Centro Comercial Bogo', x: 118, z: -207, w: 90, d: 56, n: 2, rows: [-9, 9], look: 'ladrillo' });
@@ -61,7 +61,7 @@ function plan() {
   for (let i = 0, n = 0; i < 2600 && n < 150; i++) { const x = lim.x0 + 20 + R() * 960, z = lim.z0 + 20 + R() * 980, q = vias.street(x * 1.6, z * 1.6); if (q && q.d / 1.6 < 34) continue; const a = (q ? q.v.path[q.i].yaw : R() * 3) + Math.PI / 2, t = barrio(x, z)[3], hx = 12 + R() * 9, hz = 10 + R() * 5; if (!fits(x, z, hx, hz, a, 6, 5)) continue; const lo = t === 'casa' || t === 'colonial'; if (lo) box(x, z, hx * .75, hz * .8, 0, 6 + R() * 3, 'casa', { a, c: pick(COL), det: 2 }); else box(x, z, hx, hz, 0, 14 + R() * (t === 'vidrio' ? 70 : 28), pick(['f_ladrillo', 'f_ladrillo', 'f_gris', 'f_vidrio']), { a, det: 2 }); n++; }
   // Arborización de separadores y lotes
   for (let i = 0, n = 0; i < 5000 && n < 320; i++) { const x = lim.x0 + 8 + R() * 980, z = lim.z0 + 8 + R() * 1000; if (!fits(x, z, 1.2, 1.2, 0, 2.2, 3)) continue; P.trees.push({ x, z, s: .75 + R() * .7, r: R() * 6.3, k: R() < .22 ? 1 : 0 }); cyl(x, z, .4, 0, 4, null, { fix: 1 }); n++; }
-  meet(X, Z + 5, 17, 15); lampsVia();
+  meet(X, Z + 5, 17, 15); curb({ autos: 170, verdes: 330, kind: (u) => u < .2 ? 1 : 0 }); lampsVia();
   put({ x2: [[X, Z - 19], [-8, -232], [-228, -146], [286, -34], [82, 180], [-430, 40], [40, -90], [-350, 80, 4], [118, -207, 2]], x3: [[-213, 218, 3], [-372, 12, 4], [332, 206]], turbo: [[-300, 90], [-42, -496], [-90, 290], [180, -440], [226, -200], [-404, -300], [-396, 280], [2, -205], [300, -385], [-100, 372], [-480, -386]], escudo: [[-343, 49, 1], [136.5, -207, 1], [-205, 226, 1], [300, 250], [400, 180], [-244, -76], [136, -334], [420, 60]], puntos: [[-332, 187, 0], [-40, -276], [62, -389], [46, 421], [214, 81], [410, 470], [120, 398], [-160, 480], [-300, 412], [-60, 142], [140, 132], [394, -240], [-404, 440]] });
   crowd(X, Z - 33, 30, 3, 46, 0); crowd(X, Z + 33, 32, 3, 46, Math.PI); crowd(X - 45, Z, 3, 20, 26, Math.PI / 2); crowd(X + 43, Z, 2.5, 22, 26, -Math.PI / 2); crowd(136, -354, 8, 8, 22, 0); crowd(-244, -100, 9, 9, 26, 0);
   return P;
@@ -78,5 +78,5 @@ export default {
   goals: [
     { n: 'Mirador de La Calera', view: 1 }, { n: 'Plaza de Bolívar', x: 154, z: 240 }, { n: 'Glorieta de Los Héroes', x: -40, z: -266 }, { n: 'Glorieta de Banderas', x: -294, z: 214 }, { n: 'Glorieta de la Calle 6', x: 76, z: 400 }, { n: 'Plaza de Toros', x: 286, z: -34 }, { n: 'Parque Simón Bolívar', x: -244, z: -122 }, { n: 'Azotea El Dorado', x: -350, z: 70, y: FLOOR * 4 }, { n: 'Glorieta de la 100', x: 62, z: -381 }, { n: 'La Candelaria', x: 318, z: 200 }, { n: 'Kennedy', x: -398, z: 330 },
   ],
-  zone: (x, z) => barrio(x, z)[0],
+  zone: (x, z) => barrio(x, z)[0], verde: (x, z) => ['casa', 'fino', 'medio'].includes(barrio(x, z)[3]),
 };

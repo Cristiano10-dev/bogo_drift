@@ -20,7 +20,7 @@ const vias = makeVias({
 const BARRIO = [['Malibú', -430, -400, 'casa'], ['Santa Mónica', -330, 60, 'medio'], ['Venice', -300, 210, 'casa'], ['Beverly Hills', -280, -110, 'casa'], ['Hollywood', -100, -380, 'medio'], ['Koreatown', -100, -130, 'medio'], ['Downtown', 170, 40, 'vidrio'], ['Echo Park', 160, -250, 'casa'], ['Arts District', 290, -60, 'bajo'], ['South Central', -60, 220, 'casa'], ['Boyle Heights', 340, 190, 'casa'], ['Long Beach', 60, 430, 'medio'], ['Puerto de Long Beach', -270, 330, 'bajo'], ['Pasadena', 330, -400, 'casa']];
 const barrio = (x, z) => BARRIO.reduce((a, b) => Math.hypot(b[1] - x, b[2] - z) < Math.hypot(a[1] - x, a[2] - z) ? b : a);
 function plan() {
-  const b = builder(90210, [], { lim, vias }), { P, R, box, cyl, deck, kick, garage, limits, park, meet, put, crowd, arena, rows, fits, lampsVia, piers, islands, keep, pick } = b;
+  const b = builder(90210, [], { lim, vias }), { P, R, box, cyl, deck, kick, garage, limits, park, meet, put, crowd, arena, rows, curb, fits, lampsVia, piers, islands, keep, pick } = b;
   garage({ name: 'Beverly Center', x: -282, z: -110, w: 90, d: 56, n: 3, rows: [-9, 9], look: 'ladrillo' }); garage({ name: 'Parqueo de South Central', x: -118, z: 192, w: 104, d: 66, n: 4, rows: [-15, 0, 15], look: 'gris' });
   limits(hill); keep.push([-332, 166, -212, 366], [286, -262, 372, 84], [-470, -470, -404, 470]);
   islands({ 'Traffic Circle de Long Beach': { k: 'fuente', r: 6, h: 1.2 }, 'Glorieta del muelle': { k: 'arcos', r: 3, h: 14 } });
@@ -38,7 +38,7 @@ function plan() {
   for (let i = 0, n = 0; i < 2200 && n < 95; i++) { const x = lim.x0 + 70 + R() * 800, z = lim.z0 + 20 + R() * 900, q = vias.street(x * 1.6, z * 1.6); if (q && q.d / 1.6 < 32) continue; const a = (q ? q.v.path[q.i].yaw : 0) + Math.PI / 2; if (!fits(x, z, 12, 9, a, 6, 5)) continue; box(x, z, 12, 9, 0, 5 + R() * 1.6, 'casa', { a, c: pick(COL), det: 2 }); n++; }
   // Palmeras a lo largo de las avenidas
   for (const v of vias.streets) if (!v.ring && v.half < 15) for (let s = 14; s < v.len; s += 27) for (const o of [-1, 1]) { const q = v.path.find((p) => p.s >= s); if (!q) continue; const w = o * (v.half + 3), x = (q.x + Math.cos(q.yaw) * w) / 1.6, z = (q.z - Math.sin(q.yaw) * w) / 1.6; if (!fits(x, z, .5, .5, 0, .8, 1.6)) continue; P.trees.push({ x, z, s: 1.15 + R() * .5, r: R() * 6.3, k: 1 }); cyl(x, z, .35, 0, 4, null, { fix: 1 }); }
-  meet(-262, 236, 16, 16); lampsVia(28);
+  meet(-262, 236, 16, 16); curb({ autos: 150, verdes: 120 }); lampsVia(28);
   put({ x2: [[-272, 312], [94, 60], [330, -100], [158, -404], [-282, -110, 3], [-118, 192, 4]], x3: [[-150, 210, 4], [-440, 0]], turbo: [[-300, 124], [330, 116], [80, -300], [104, 280], [330, 0], [330, -200], [-396, -310], [-344, 290], [0, -340], [-40, 372]], escudo: [[-111, 199, 1], [-275, -103, 1], [246, 350], [-380, 28], [236, 60], [-186, -100]], puntos: [[330, 40], [-440, -300], [-440, 300], [400, -292], [240, -420], [-60, 262], [340, 372], [-290, -206], [-120, -52]] });
   crowd(-272, 178, 38, 2, 40, 0); crowd(-272, 354, 38, 2, 40, Math.PI); crowd(-400, 30, 4, 26, 30, Math.PI / 2); crowd(158, -404, 9, 9, 20, 0); crowd(330, 92, 20, 3, 24, Math.PI);
   return P;
@@ -49,5 +49,5 @@ export default {
   portals: [{ to: 'tokio', link: 'pacifico', end: 1, x: -376, z: -458, yaw: 0 }, { to: 'dubai', link: 'desierto', end: 0, x: 130, z: 458, yaw: Math.PI }],
   places: [{ n: 'Mirador de Mulholland', view: 1, big: 1 }, { n: 'Pista del puerto', x: -262, z: 236, big: 1 }, { n: 'Traffic Circle', x: 246, z: 420, big: 1 }, { n: 'Cuatro Niveles', x: 0, z: 119, big: 1 }, { n: 'Río de Los Ángeles', x: 330, z: -40, big: 1 }, { n: 'Playa de Santa Mónica', x: -420, z: 40, big: 1 }, { n: 'Hollywood', x: -120, z: -330, big: 1 }, { n: 'Downtown', x: 180, z: -4, big: 1 }, { n: 'Estadio', x: 158, z: -404, big: 1 }, { n: 'Beverly Center', x: -282, z: -70 }, { n: 'Azotea Beverly Center', x: -255, z: -110, y: FLOOR * 3 }, { n: 'Azotea de South Central', x: -146, z: 192, y: FLOOR * 4 }, { n: 'Malibú', x: -396, z: -310 }, { n: 'Boyle Heights', x: 330, z: 262 }],
   goals: [{ n: 'Mirador de Mulholland', view: 1 }, { n: 'Traffic Circle', x: 246, z: 420 }, { n: 'Pista del puerto', x: -262, z: 236 }, { n: 'Hollywood', x: -120, z: -330 }, { n: 'Río de Los Ángeles', x: 330, z: -40 }, { n: 'Playa de Santa Mónica', x: -420, z: 40 }, { n: 'Downtown', x: 180, z: -4 }, { n: 'Azotea de South Central', x: -146, z: 192, y: FLOOR * 4 }],
-  zone: (x, z) => barrio(x, z)[0],
+  zone: (x, z) => barrio(x, z)[0], verde: (x, z) => ['casa', 'medio'].includes(barrio(x, z)[3]),
 };
