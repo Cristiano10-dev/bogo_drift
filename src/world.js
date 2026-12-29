@@ -8,6 +8,7 @@ import { Post } from './post.js';
 import { real, shared, skyMat, loadPhotos } from './mats.js';
 import { Trees } from './trees.js';
 import { finish } from './paint.js';
+import { batch, Culler } from './cull.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
 let loader;
@@ -101,8 +102,9 @@ export class World {
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
         m.castShadow = !T.baked && !/road|ground|arena|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche|aviso)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
+      let cull = null; if (T.city) { const M = []; g.traverse((m) => m.isMesh && M.push(m)); const B = batch(M); for (const m of M) m.parent.remove(m); g.add(...B); cull = new Culler(map, B); }
       const list = g.userData.trees ?? g.children.find((q) => q.userData.trees)?.userData.trees, trees = list?.length ? new Trees(list, !this.quality) : null; if (trees) g.add(trees.group);
-      return ({ group: g, map, trees, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
+      return ({ group: g, map, trees, cull, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
     }
   }
   async setTrack(T, onBytes) {
@@ -167,7 +169,7 @@ export class World {
     const N = this.lamps[0]?.visible ? this.nearLamps ?? [] : []; V.lamps.forEach((v, i) => { const q = N[i]; q ? v.set(q[1].x + Math.sin(q[1].yaw) * 2.1, 7.1, q[1].z + Math.cos(q[1].yaw) * 2.1, (n ? 1 : .35) * (1 - THREE.MathUtils.smoothstep(Math.sqrt(q[0]), 38, 60))) : v.set(0, 0, 0, 0); }); return V;
   }
   #scene(at) {
-    const now = performance.now() / 1000, dt = Math.min(.1, now - (this.last ?? now)); this.last = now; this.dt = dt; shared.time.value = now % 3600; this.track?.trees?.update(dt, this.camera);
+    const now = performance.now() / 1000, dt = Math.min(.1, now - (this.last ?? now)); this.last = now; this.dt = dt; shared.time.value = now % 3600; const cull = this.track?.cull; this.camera.updateMatrixWorld(); cull?.update(this.camera, this.reach + 12); this.track?.trees?.update(dt, this.camera, cull);
     // La sombra avanza por pasos de un punto de su mapa: así no tiembla
     const s = this.sun, cell = this.reach * 2 / s.shadow.mapSize.x, z = this.sunDir, x = new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), p = new THREE.Vector3().addScaledVector(x, Math.round(at.dot(x) / cell) * cell).addScaledVector(y, Math.round(at.dot(y) / cell) * cell).addScaledVector(z, at.dot(z)); s.target.position.copy(p); s.position.copy(p).addScaledVector(z, 210);
     const L = this.track?.map.lamps; if (this.lamps[0]?.visible && L && (this.lampT -= dt) <= 0) { this.lampT = .15; const N = L.map((l) => [(l.x - at.x) ** 2 + (l.z - at.z) ** 2, l]).filter((q) => q[0] < 3600).sort((a, b) => a[0] - b[0]).slice(0, 8); this.nearLamps = N; this.lamps.forEach((o, i) => { const q = N[i]; if (!q) { o.intensity = 0; return; } const [d, l] = q; o.position.set(l.x + Math.sin(l.yaw) * 2.1, 7.1, l.z + Math.cos(l.yaw) * 2.1); o.intensity = 150 * (1 - THREE.MathUtils.smoothstep(Math.sqrt(d), 24, 52)); }); }
@@ -176,7 +178,7 @@ export class World {
   // Reflejos del entorno real en la carrocería: una cara del cubo por cuadro, y al completar las seis se actualiza
   #reflect(at) {
     const r = this.renderer; if (this.face < 0) { if (this.at.distanceTo(at) < 7) return; this.at.copy(at); this.probe.position.set(at.x, at.y + 1.3, at.z); this.probe.coordinateSystem = r.coordinateSystem; this.probe.updateCoordinateSystem(); this.probe.updateMatrixWorld(true); this.face = 0; }
-    if (this.face < 6) { const v = this.car?.group.visible, c = this.probe.children[this.face], a = r.shadowMap.autoUpdate, S = this.sky.position.clone(); if (this.car) this.car.group.visible = false; this.sky.position.copy(this.probe.position); r.shadowMap.autoUpdate = false; this.cube.texture.generateMipmaps = false; const H = this.sky.material.uniforms; H.useHdr.value = H.hdr.value ? 1 : 0; r.setRenderTarget(this.cube, this.face); r.render(this.scene, c); H.useHdr.value = 0; r.setRenderTarget(null); r.shadowMap.autoUpdate = a; this.sky.position.copy(S); if (this.car) this.car.group.visible = v; this.face++; return; }
+    if (this.face < 6) { const v = this.car?.group.visible, c = this.probe.children[this.face], a = r.shadowMap.autoUpdate, S = this.sky.position.clone(); if (this.car) this.car.group.visible = false; this.sky.position.copy(this.probe.position); r.shadowMap.autoUpdate = false; this.cube.texture.generateMipmaps = false; const H = this.sky.material.uniforms; H.useHdr.value = H.hdr.value ? 1 : 0; r.setRenderTarget(this.cube, this.face); this.track?.cull ? this.track.cull.all(() => r.render(this.scene, c)) : r.render(this.scene, c); H.useHdr.value = 0; r.setRenderTarget(null); r.shadowMap.autoUpdate = a; this.sky.position.copy(S); if (this.car) this.car.group.visible = v; this.face++; return; }
     this.face = -1; const old = this.live; this.live = this.pm.fromCubemap(this.cube.texture); CarView.env = this.live.texture; CarView.level = LOOKS[this.ambience].car; this.old?.dispose(); this.old = old;
   }
 }
