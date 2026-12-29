@@ -202,7 +202,7 @@ const rivals = {
     const v = new THREE.Vector3(), c = world.camera;
     for (const [id, e] of this.views) {
       const r = net.remotes.get(id) ?? bots.find((b) => b.id === id), g = e.view?.group; let on = !!(r?.pos && g?.visible); if (on) { v.copy(g.position); v.y += 1.9; const d = v.distanceTo(c.position); v.project(c); on = v.z < 1 && d < 160 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; }
-      e.tag.hidden = !on; if (!on) continue; e.tag.style.opacity = r.touch?.ghost > 0 ? .5 : 1; e.pts.textContent = r.live > 15 ? fmt(r.live) : ''; e.tag.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+      e.tag.hidden = !on; if (!on) continue; e.tag.style.opacity = mode.id === 'free' && r.touch?.ghost > 0 ? .5 : 1; e.pts.textContent = r.live > 15 ? fmt(r.live) : ''; e.tag.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
     }
   },
 };
@@ -321,14 +321,14 @@ function tick(dt) {
   while (acc >= STEP) {
     acc -= STEP; if (!live) continue;
     prev = snap(); car.step(cmd, STEP);
-    if (net.active && !fin) for (const r of net.remotes.values()) { // los demás jugadores: un roce suena pero no corta el drift
+    if (net.active && mode.id === 'free') for (const r of net.remotes.values()) { // sólo en Libre se choca con los demás; un roce suena pero no corta el drift
       const b = r.body; if (!b) continue; b.x += b.vx * STEP; b.z += b.vz * STEP; const v = touch(car, b, r.touch ??= {}, STEP); if (v < 1) continue;
       if (v > 9) car.hit = Math.max(car.hit, v); else { sound.crash(v * .8); shake = Math.min(1, .2 + v * .06); }
     }
     if (mode.laps) {
       if (go && !raceAt) raceT += STEP;
       for (const b of bots) { b.old = { x: b.car.x, y: b.car.y, z: b.car.z, yaw: b.car.yaw }; b.step(go, raceT, fin ? 0 : prog.dist - b.prog.dist); }
-      bots.forEach((b, i) => { car.hit = Math.max(car.hit, Math.min(3.5, bump(car, b.car))); for (let j = 0; j < i; j++) bump(b.car, bots[j].car); }); // un roce no corta el drift
+      bots.forEach((b, i) => { for (let j = 0; j < i; j++) bump(b.car, bots[j].car); }); // los rivales se separan entre ellos, pero a ti te atraviesan
       if (go && !fin && stepN++ % 4 === 0) { prog.update(car.x, car.z, raceT); if (prog.done) { finishRace(); break; } }
       if (fin) { car.hit = 0; continue; }
     }
