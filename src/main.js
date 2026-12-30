@@ -12,6 +12,7 @@ import { Crowd } from './crowd.js';
 import { Replay } from './replay.js';
 import { Air } from './air.js';
 import { Parked } from './parked.js';
+import { Letreros } from './letrero.js';
 import { Tanques } from './tanque.js';
 import { Pump, KOFI } from './estaciones.js';
 import { donors, code, nick, HOMES, FACES, INKS, INKN, MOVES } from './donantes.js';
@@ -38,7 +39,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-'
 const story = new Story(store), tale = () => mode.id === 'story', carOf = (id) => CARS.findIndex((c) => c.id === id); let wasTale = false, jump = false;
 let items = null;
 const lite = matchMedia('(pointer:coarse)').matches;
-const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), tanques = new Tanques(world.scene, quality), pump = new Pump(), sound = new Sound(), score = new DriftScore();
+const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), tanques = new Tanques(world.scene, quality), letreros = new Letreros(world.scene), pump = new Pump(), sound = new Sound(), score = new DriftScore();
 // Los celulares sólo dejan sonar lo que nace en un toque: el audio se abre en el primero y se retoma si el sistema lo pausó
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (sound.ctx?.state !== 'running') sound.start(); }, true);
 let vozOn = store.get('voz', true) !== false; const sub = (who, text) => { $('subWho').textContent = who; $('subText').textContent = text; $('escena').classList.toggle('on', !!text); }, scenes = new Scenes({ world, crowd, sound, ui: sub, voice: () => vozOn }), radio = new Radio(sound, sub, () => vozOn);
@@ -70,7 +71,7 @@ async function loadTrack() {
 }
 // Lo que depende del mapa: ítems, público, minimapa, metas y ambiente
 const mark = () => { document.body.dataset.place = track.id; document.body.dataset.town = track.city ? 'on' : ''; world.ambience = ambNow(); };
-function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); parked.build(map); tanques.build(map, world.ambience); pump.reset(); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
+function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); parked.build(map); tanques.build(map, world.ambience); letreros.build(map, world.ambience); pump.reset(); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
 async function pickCar(i, on) {
   carIdx = (i + CARS.length) % CARS.length; if (tale()) story.use(CARS[carIdx].id); else if (!cityOn()) store.set('car', CARS[carIdx].id); if (net.active && net.players[net.slot]?.car !== CARS[carIdx].id) net.setCar(CARS[carIdx].id); if (screen === 'menu') { menuUi(); roomUi(); }
   const v = await world.setCar(CARS[carIdx].id, on); view = v; if (car) { car.spec = CARS[carIdx]; }
@@ -237,7 +238,7 @@ function tankUi(dt) {
   t('tankText', !full ? car.speed > 3.2 ? 'Frena para tanquear' : 'Tanqueando…' : 'Tanque lleno'); t('tankNote', full ? e === 'lleno' || items.has('turbo') ? 'Te regalamos turbo y drift x2. Si te gusta el juego, invítanos un tinto y sal en el juego: arma tu personaje en Dona, en el menú.' : 'Vuelve en un minuto por más turbo. Mientras tanto, ¿nos invitas un tinto?' : 'Tinto y Tanque: turbo gratis para todos'); $('tankBar').style.transform = `scaleX(${pump.ratio})`; $('tanque').classList.toggle('full', full);
 }
 // ---------- Dona y sal en el juego: el personaje se arma junto al auto y su código viaja en el mensaje de Ko-fi ----------
-const fan = { on: false, t: 0, d: { face: 0, ink: 1, move: 0, city: 'cali', name: '', ...store.get('fan', {}) } }; donors(import.meta.env.BASE_URL).then((L) => crowd.settle(L));
+const fan = { on: false, t: 0, d: { face: 0, ink: 1, move: 0, city: 'cali', name: '', ...store.get('fan', {}) } }; donors(import.meta.env.BASE_URL).then((L) => { crowd.settle(L); letreros.names(L.map((d) => d.name)); });
 $('donaBtn').innerHTML = `${TAZA}<span>Dona y sal en el juego</span>`; $('dGo').innerHTML = `${TAZA}<span>Copiar código y donar</span>`; $('dGo').href = KOFI;
 $('dInk').insertAdjacentHTML('beforeend', INKS.map((c, i) => `<label title="${INKN[i]}"><input type="radio" name="tinta" value="${i}" aria-label="${INKN[i]}"><i style="background:${c ?? 'conic-gradient(#c8332c,#e0a62a,#2f8f5d,#2a5fb8,#c8332c)'}"></i></label>`).join('')); $('dCity').innerHTML = HOMES.map(([id, n]) => `<option value="${id}">${n}</option>`).join(''); $('dMove').innerHTML = MOVES.map(([, n], i) => `<option value="${i}">${n}</option>`).join('');
 function fanUi() {
@@ -352,7 +353,7 @@ function setupUi() {
   for (const [k] of PARTS) { const i = $('s-' + k); i.disabled = aid !== 'custom'; i.value = Math.round(v[k] * 100); $('v-' + k).textContent = `${i.value} %`; } if (car) car.assist = v;
 }
 const trio = (id, name, list, cur, cb) => { $(id).innerHTML = list.map((o) => `<label><input type="radio" name="${name}" value="${o.id}" ${o.id === cur ? 'checked' : ''}>${o.name}</label>`).join(''); $(id).onchange = (e) => { cb(e.target.value); setupUi(); }; };
-trio('assist', 'aid', AIDS, aid, (v) => { aid = v; store.set('aid', v); }); trio('amb', 'amb', AMBS, amb, (v) => { if (track.amb) store.set('amb-' + track.id, v); else { amb = v; store.set('amb', v); } world.light(track, v); dress(); air.dress(track, v); tanques.light(v); });
+trio('assist', 'aid', AIDS, aid, (v) => { aid = v; store.set('aid', v); }); trio('amb', 'amb', AMBS, amb, (v) => { if (track.amb) store.set('amb-' + track.id, v); else { amb = v; store.set('amb', v); } world.light(track, v); dress(); air.dress(track, v); tanques.light(v); letreros.light(v); });
 $('sliders').innerHTML = PARTS.map(([k, n, d]) => `<label for="s-${k}">${n}<span id="v-${k}"></span><small>${d}</small><input type="range" id="s-${k}" min="0" max="100" step="5"></label>`).join('');
 $('sliders').oninput = (e) => { custom = { ...custom, [e.target.id.slice(2)]: e.target.value / 100 }; store.set('custom', custom); setupUi(); };
 const ambNow = () => tale() ? story.at.amb : track.amb ? store.get('amb-' + track.id, track.amb) : amb;

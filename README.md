@@ -23,6 +23,10 @@ En la ciudad, los demás pilotos usan un modelo liviano (`public/lite`, unos 11.
 
 `Enter` o el botón de mensaje. En la ciudad lo ve toda la ciudad; en una sala privada, sólo la sala. Las reglas están en `src/chat.js`: tapa insultos, enlaces, correos y teléfonos, limita la frecuencia y permite silenciar a alguien o apagar el chat. Los mensajes no se guardan. En la ciudad pasan por relevos MQTT públicos, así que no son privados.
 
+## Vallas
+
+Nueve por ciudad y cinco por carretera recuerdan que en la gasolinera se puede donar. Los lugares están en `src/vallas.js` y los avisos en `src/letrero.js` (lista `AVISOS`).
+
 ## Fluidez
 
 - El plano de cada ciudad se guarda calculado en `public/planos` (lo escribe `tools/make-city.mjs`), porque armarlo toma más de un segundo. En carretera, la ciudad de destino se prepara por partes para no interrumpir.
