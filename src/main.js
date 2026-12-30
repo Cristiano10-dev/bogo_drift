@@ -43,7 +43,7 @@ for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(
 let vozOn = store.get('voz', true) !== false; const sub = (who, text) => { $('subWho').textContent = who; $('subText').textContent = text; $('escena').classList.toggle('on', !!text); }, scenes = new Scenes({ world, crowd, sound, ui: sub, voice: () => vozOn }), radio = new Radio(sound, sub, () => vozOn);
 parked.load().catch((e) => console.error('estacionados', e)); const cast = crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
 // Si la calidad se eligió a mano se respeta; si el equipo no alcanza, se avisa una vez
-world.fixed = store.get('gfx', null) !== null; world.onSlow = () => news('Tu equipo va justo. Puedes bajar Gráficos en Ayuda de drift', 'bad');
+world.fixed = store.get('gfx', null) !== null; { const k = 'nivel' + quality + (world.fixed ? 'f' : ''); world.step(store.get(k, 0)); world.onStep = (n) => store.set(k, n); } world.onSlow = () => news('Tu equipo va justo. Puedes bajar Gráficos en Ayuda de drift', 'bad');
 // El modo libre es la ciudad: siempre se empieza ahí, con un auto al azar. Las demás pistas quedan para 90 seg, carrera y salas privadas
 let pista = TRACKS.find((t) => t.id === store.get('track')) ?? TRACKS[0], track = CITY, mode = MODES[0], carIdx = 0;
 const cityOn = () => mode.id === 'free' && (!net.active || net.city), ownCar = () => Math.max(0, CARS.findIndex((c) => c.id === store.get('car')));
@@ -276,7 +276,7 @@ async function travel(T, spot, end = null) {
   try {
     track = T; mark(); const m = await world.setTrack(T, (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; }); net.leave(); rivals.clear(); ground(m); car.map = map; for (const [k, v] of keep) items.on.set(k, v); prog = new Progress(map, 3); place(spot(map)); await world.compile();
     trip.from = end; trip.moved = false; net.enter({ name: me, car: CARS[carIdx].id }, T.id); hud.reset(); show('play'); $('hint').textContent = T.link ? `Sigue la carretera hasta ${CITIES.find((c) => c.id === map.portals[1 - end].to).name}. Vale derrapar todo el camino.` : `Bienvenido a ${T.name}. Abre el mapa para ver sus lugares.`; hintT = 7;
-    if (T.link) { const g = map.portals[1 - end], C2 = CITIES.find((c) => c.id === g.to); way.set({ n: C2.name, x: g.x, z: g.z, y: g.y, link: 1 }); setTimeout(() => { if (track === T) world.load(C2).catch(() => {}); }, 6000); } else { news(`Llegaste a ${T.name}`, 'hot'); sound.chime([0, 4, 7, 12]); }
+    if (T.link) { const g = map.portals[1 - end], C2 = CITIES.find((c) => c.id === g.to); way.set({ n: C2.name, x: g.x, z: g.z, y: g.y, link: 1 }); setTimeout(() => { if (track === T) world.load(C2, undefined, true).catch(() => {}); }, 6000); } else { news(`Llegaste a ${T.name}`, 'hot'); sound.chime([0, 4, 7, 12]); }
   } catch (e) { console.error(e); track = old; mark(); world.setTrack(old).then((m) => { ground(m); car.map = map; place(map.nearest(car.x, car.z)); show('play'); news('No se pudo cargar el viaje. Revisa la conexión.', 'bad'); }).catch(() => { $('loadText').textContent = 'No se pudo cargar. Recarga la página.'; }); }
   trip.busy = false;
 }
@@ -485,7 +485,7 @@ const hud = {
     if (mode.secs) { clock = Math.max(0, clock); t('clock', `${Math.floor(clock / 60)}:${String(Math.ceil(clock) % 60).padStart(2, '0')}`); $('clock').parentElement.classList.toggle('low', clock < 11); } else if (!mode.laps) t('clock', !net.city ? '' : !net.online ? 'Conectando…' : net.players.length > 1 ? `${net.players.length} en la ciudad` : 'En línea');
     t('count', hold > 0 ? String(Math.ceil(hold)) : ''); this.bt = (this.bt ?? 0) - dt; if (this.bt < 0) { this.bt = .25; board(); }
     way.update(dt); duelUi(); tripUi(); tankUi(dt); if (items) { const F = [...items.on], ul = $('fx'); while (ul.children.length > F.length) ul.lastChild.remove(); F.forEach(([k, s], i) => { const li = ul.children[i] ?? ul.appendChild(document.createElement('li')), v = `${KINDS[k].name} ${Math.ceil(s)}`; if (li.textContent !== v) li.textContent = v; li.style.setProperty('--c', KINDS[k].color); li.style.setProperty('--p', s / KINDS[k].secs); }); }
-    hintT -= dt; $('hint').style.opacity = hintT > 0 ? 1 : 0; mini.draw();
+    hintT -= dt; $('hint').style.opacity = hintT > 0 ? 1 : 0; if (this.alt = !this.alt) mini.draw();
   },
 };
 const mini = {
@@ -606,8 +606,11 @@ function tick(dt) {
   }
   return live;
 }
+// Medidor de fluidez: se abre la página con #fps al final
+const gauge = /#fps/.test(location.hash) ? (() => { const e = document.createElement('div'); e.id = 'fps'; document.body.append(e); const g = world.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), gpu = String(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '').replace(/ANGLE \(|\)$/g, '').slice(0, 60); let n = 0, t = 0, w = 0, bad = 0; return (ms) => { n++; t += ms; w = Math.max(w, ms); if (ms > 50) bad++; if (t < 1000) return; const c = world.renderer.domElement; e.textContent = `${Math.round(n / t * 1000)} fps | peor cuadro ${Math.round(w)} ms | tirones ${bad} | escalón ${world.lv ?? 0} | ${c.width}x${c.height} | ${net.remotes.size + 1} jugadores | ${gpu}`; n = t = w = 0; }; })() : null;
 function frame(now) {
   requestAnimationFrame(frame); const ms = now - last, dt = Math.min(.1, ms / 1000); last = now; if (screen === 'load' || !car || !view) return;
+  if (gauge) gauge(ms);
   if (screen === 'play' && duel.st !== 'idle') { duel.step(ms / 1000, car.x, car.y, car.z); if (duel.racing) hold = duel.hold; } // reloj real: un equipo lento no gana tiempo
   const live = tick(dt), p = live ? lerp(prev, snap(), acc / STEP) : snap();
   tryReplay(now); shot = replay.clip ? replay.step(Math.min(dt, .05)) : null; const E = shot ? shot.me : car, Q = shot ? shot.me : p, rt = dt * (shot?.rate ?? 1);

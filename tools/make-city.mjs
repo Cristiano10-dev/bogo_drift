@@ -383,3 +383,4 @@ for (const [name, o] of Object.entries(G)) { if (!o.P.length) continue;
 scene.setExtras({ trees: TREES }); await doc.transform(weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium' })); await io.write(`public/tracks/${ID}.glb`, doc);
 if (process.argv[3]) console.log(COUNT, Object.entries(G).map(([k, o]) => k + ' ' + (o.P.length / 9 | 0)).join(', '));
 console.log(ID, 'triángulos', tris, 'mallas', nodes, 'bytes', fs.statSync(`public/tracks/${ID}.glb`).size, 'letreros', SIGNS.length);
+if (!D.link) { fs.mkdirSync('public/planos', { recursive: true }); fs.writeFileSync(`public/planos/${ID}.json`, JSON.stringify(D.plan())); } // el juego lo lee en vez de recalcularlo

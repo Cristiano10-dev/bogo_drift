@@ -15,8 +15,9 @@ export { K, FLOOR, sd };
 export const LIM = grow(BASE_LIM), DEFS = Object.fromEntries([bogo, medellin, cali, tokio, losangeles, dubai, ...LINKS].map((d) => [d.id, d]));
 const CELL = 16, FAR = 4, key = (i, j) => (i + 512) * 1024 + j + 512;
 export class CityMap {
-  constructor(id = 'bogo') {
-    const D = DEFS[id], hill = this.hill = D.hill, V = hill.view; this.deep = true; this.def = D; this.id = id; this.link = !!D.link; this.vias = D.vias ?? null; this.lim = D.link ? null : D.lim ? grow(D.lim) : LIM; this.roads = D.roads.map(grow); const P = D.plan(); for (const k in P) if (k !== 'ramps' && k !== 'canal') this[k] = P[k].map(grow); this.ramps = P.ramps;
+  // `plano`: el resultado de `plan()` ya calculado (public/planos). Calcularlo toma más de un segundo y congelaría el juego
+  constructor(id = 'bogo', plano = null) {
+    const D = DEFS[id], hill = this.hill = D.hill, V = hill.view; this.deep = true; this.def = D; this.id = id; this.link = !!D.link; this.vias = D.vias ?? null; this.lim = D.link ? null : D.lim ? grow(D.lim) : LIM; this.roads = D.roads.map(grow); const P = plano ?? D.plan(); for (const k in P) if (k !== 'ramps' && k !== 'canal') this[k] = P[k].map(grow); this.ramps = P.ramps;
     const spot = (g) => g.view ? { n: g.n, big: g.big, x: V.x, z: V.z, y: V.y } : { y: 0, ...g, x: g.x * K, z: g.z * K }; this.places = D.places.map(spot); this.goals = D.goals.map(spot); this.portals = D.portals.map(grow); this.square = D.square && grow(D.square);
     const H = hill.path, side = (t, o) => { const p = H[Math.round(t * (H.length - 1))]; return { x: p.x + Math.cos(p.yaw) * o, z: p.z - Math.sin(p.yaw) * o, y: p.y }; };
     for (const [k, t, o] of [['turbo', .1, 0], ['escudo', .3, 3], ['x2', .42, -3], ['turbo', .55, 0], ['puntos', .66, 4], ['x3', .82, 0]]) this.items.push({ k, ...side(t, o) }); if (!D.link) this.items.push({ k: 'x2', x: V.x + 12, z: V.z + 8, y: V.y }, { k: 'puntos', x: V.x + 8, z: V.z - 14, y: V.y });

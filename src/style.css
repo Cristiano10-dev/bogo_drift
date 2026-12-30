@@ -253,3 +253,4 @@ a.link{color:inherit;min-height:44px;display:inline-flex;align-items:center}
 @media (max-height:520px){#donaTop span{display:none}#dona{gap:9px}#dona h2{font-size:18px}#dona legend{display:none}body[data-dona=on] #menu header nav{visibility:hidden}}
 @media (max-width:860px) and (min-height:521px){#donaTop{display:none}}
 #dGo{position:sticky;bottom:0;z-index:1;box-shadow:0 10px 24px #0008}#dona .who:has(:focus-visible){outline:none}
+#fps{position:fixed;left:8px;top:calc(4px + env(safe-area-inset-top,0px));z-index:9;max-width:calc(100vw - 16px);padding:4px 9px;border-radius:8px;background:#000c;color:#7dff9a;font:600 13px/1.35 ui-monospace,monospace;pointer-events:none}

@@ -19,6 +19,12 @@ En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanqu
 
 En la ciudad, los demás pilotos usan un modelo liviano (`public/lite`, unos 11.000 triángulos y 6 dibujos, frente a 85.000 y 46 del completo). Se generan con `node tools/make-lite.mjs [id …]`: hazlo cada vez que agregues o cambies un auto. Los estados repetidos por varios relevos se descartan sin interpretarlos y el retraso de cada rival se adapta a su conexión (`src/net.js`).
 
+## Fluidez
+
+- El plano de cada ciudad se guarda calculado en `public/planos` (lo escribe `tools/make-city.mjs`), porque armarlo toma más de un segundo. En carretera, la ciudad de destino se prepara por partes para no interrumpir.
+- La calidad se ajusta sola por escalones (`World.adapt`): primero suelta efectos y después resolución, sin subir y bajar en bucle. Recuerda el escalón del equipo.
+- Para medir, abre la página con `#fps` al final: muestra cuadros por segundo, el peor cuadro, tirones, resolución y tarjeta gráfica.
+
 ## Subidas a los miradores
 
 Cada ciudad tiene un recorrido y una ambientación propios. El trazado está en `src/cities/*.js` (`hill`) y lo que se ve a la orilla, en `tools/veras.mjs`:

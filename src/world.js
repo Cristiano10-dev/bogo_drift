@@ -8,7 +8,7 @@ import { Post } from './post.js';
 import { real, shared, skyMat, loadPhotos } from './mats.js';
 import { Trees } from './trees.js';
 import { finish } from './paint.js';
-import { batch, Culler } from './cull.js';
+import { batch, batching, calmly, Culler } from './cull.js';
 
 const BASE = import.meta.env?.BASE_URL ?? './';
 let loader;
@@ -17,7 +17,7 @@ async function parse(buf) {
     loader = new GLTFLoader();
     let dec = MeshoptDecoder;
     try { await dec.ready; } catch { dec = (await import('../node_modules/meshoptimizer/meshopt_decoder_reference.js')).MeshoptDecoder; } // sin WebAssembly
-    loader.setMeshoptDecoder(dec);
+    dec.useWorkers?.(navigator.hardwareConcurrency > 4 ? 2 : 1); loader.setMeshoptDecoder(dec); // la descompresión va en otro hilo
     loader.register((p) => { p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'img-textures' }; });
   }
   return (await loader.parseAsync(buf, '')).scene;
@@ -37,7 +37,7 @@ const CITY_MAT = {
   f_neon: (o) => { const m = wall(o); m.userData.lit.night = 1.25; return m; },
   aviso: (o) => lit(new THREE.MeshBasicMaterial({ name: 'aviso', map: o.map, vertexColors: true, toneMapped: false }), .8, 1.05, 1.5),
   ventana: (o) => lit(new THREE.MeshLambertMaterial({ name: 'ventana', color: '#5b6b72', vertexColors: true, emissive: '#ffb765' }), 0, .3, .7), puerta: (o) => new THREE.MeshLambertMaterial({ name: 'puerta', vertexColors: true }),
-  sign: (o) => lit(new THREE.MeshLambertMaterial({ name: 'sign', map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.emissiveMap }), .15, .4, .75),
+  sign: (o) => lit(new THREE.MeshLambertMaterial({ name: 'sign', map: o.map, vertexColors: true, emissive: '#fff', emissiveMap: o.map }), .15, .4, .75),
   lit: () => lit(new THREE.MeshLambertMaterial({ name: 'lit', vertexColors: true, emissive: '#ffb765' }), 0, .45, .95),
   noche: () => lit(new THREE.MeshBasicMaterial({ name: 'noche', vertexColors: true, toneMapped: false }), .45, .9, 1.35),
   pool: () => lit(new THREE.MeshBasicMaterial({ name: 'pool', vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...front(-3) }), 0, .45, 1),
@@ -64,53 +64,65 @@ export class World {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), skyMat());
     this.head = new THREE.SpotLight('#ffeccb', 2600, 110, .55, .75, 1.4); this.head.position.set(0, .8, 1.6); this.head.target.position.set(0, -.6, 16); this.head.visible = false;
     this.others = new THREE.Group(); this.scene.add(this.others); this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
-    this.tracks = new Map(); this.protos = new Map(); this.cars = new Map(); this.scale = 1; this.slow = 0; this.fast = 0;
+    this.tracks = new Map(); this.protos = new Map(); this.cars = new Map(); this.scale = 1;
     // Faroles cercanos: iluminan de verdad el auto y la calle
     this.lamps = Array.from({ length: [0, 3, 5][quality] }, () => { const l = new THREE.PointLight('#ffc887', 0, 30, 1.7); l.visible = false; this.scene.add(l); return l; }); this.lampT = 0;
-    if (quality > 1) { this.cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }); this.probe = new THREE.CubeCamera(.6, 1600, this.cube); this.pm = new THREE.PMREMGenerator(r); this.face = -1; this.at = new THREE.Vector3(1e9, 0, 0); }
+    if (quality > 1) { this.cube = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType }); this.probe = new THREE.CubeCamera(.6, 420, this.cube); this.pm = new THREE.PMREMGenerator(r); this.face = -1; this.at = new THREE.Vector3(1e9, 0, 0); }
     this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.lite ? 1.75 : 2) * this.scale);
+    const w = innerWidth, h = innerHeight; const cap = (this.lite ? [1, 1.7, 2.5] : [1.4, 2.4, 3.8])[this.quality] * 1e6; // tope de puntos: en 4K no se nota la diferencia y sí el peso
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.lite ? 1.75 : 2, Math.sqrt(cap / (w * h))) * this.scale);
     this.renderer.setSize(w, h, false); if (this.post) { const b = this.renderer.getDrawingBufferSize(new THREE.Vector2()); this.post.resize(b.x, b.y); } this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
-  // Resolución dinámica: mantiene la fluidez en equipos modestos
+  // Calidad según el equipo. Cada escalón suelta primero los efectos más caros y al final algo de resolución.
+  // Se mide el promedio, no cuadros sueltos, y nunca se sube y baja en bucle: cada cambio también cuesta un tirón
+  get steps() { return !this.post ? [[0, 1], [0, .86], [0, .74]] : this.fixed ? [[0, 1], [1, 1], [1, .86], [2, .8]] : [[0, 1], [1, 1], [2, 1], [2, .86], [2, .74]]; }
+  step(n) { const L = this.steps; this.lv = Math.max(0, Math.min(L.length - 1, n)); const [cut, k] = L[this.lv]; if (this.post) this.post.cut = cut; if (k !== this.scale) { this.scale = k; this.resize(); } }
   adapt(ms) {
-    if (ms > 200) return;
-    // Primero se sueltan los efectos caros y después, poco, la resolución: nunca hasta verse borroso. Si la calidad se eligió a mano, casi no baja
-    const low = this.fixed ? .9 : .72; if (ms > (this.lite ? 30 : 24)) { this.slow++; this.fast = 0; } else { this.fast++; this.slow = Math.max(0, this.slow - 1); }
-    if (this.slow > 60 && this.post && this.post.cut < (this.fixed ? 1 : 2)) { this.post.cut++; this.slow = 0; return; }
-    if (this.slow > 60 && this.scale > low + .01) { this.scale = Math.max(low, this.scale - 0.1); this.slow = 0; this.resize(); } else if (this.slow > 400 && !this.told) { this.told = true; this.onSlow?.(); }
-    if (this.fast > 420 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.1); this.fast = 0; this.resize(); }
+    const A = this.ad ??= { n: 0, t: 0, skip: 90, good: 0, top: 0, from: 0 }; if (ms > 200 || A.lock) return; if (A.skip > 0) { A.skip--; return; }
+    A.t += Math.min(ms, 60); if (++A.n < 80) return; const m = A.t / A.n; A.t = A.n = 0; const last = this.steps.length - 1;
+    if (m > 19.6) { A.good = 0; if (A.rise) { A.top = this.lv + 1; A.rise = false; } if (!this.lv) A.from = m;
+      if (this.lv < last) { this.step(this.lv + 1); A.skip = 25; this.onStep?.(this.lv); return; }
+      // Ni en el último escalón mejoró: la pantalla va a 30 Hz o el límite es el procesador. Se devuelve la nitidez y no se insiste
+      A.lock = true; if (A.from && m > A.from * .9) { this.step(Math.min(1, last)); this.onStep?.(this.lv); } else if (m > 34) this.onSlow?.(); return; }
+    A.rise = false; if (m < 17.4 && this.lv > A.top && ++A.good > 9) { A.good = 0; A.rise = true; this.step(this.lv - 1); A.skip = 25; this.onStep?.(this.lv); }
   }
   // Descarga y prepara un mapa sin mostrarlo: sirve para adelantar la ciudad a la que se va
-  load(T, onBytes) { if (!this.tracks.has(T.id)) this.tracks.set(T.id, this.#build(T, onBytes).catch((e) => { this.tracks.delete(T.id); throw e; })); return this.tracks.get(T.id); }
-  async #build(T, onBytes) {
+  // `soft`: se prepara por partes, sin interrumpir a quien está manejando
+  load(T, onBytes, soft) { if (!this.tracks.has(T.id)) this.tracks.set(T.id, this.#build(T, onBytes, soft).catch((e) => { this.tracks.delete(T.id); throw e; })); return this.tracks.get(T.id); }
+  async #build(T, onBytes, soft) {
+    const rest = () => soft ? new Promise((k) => requestAnimationFrame(() => setTimeout(k))) : null;
     {
-      const [map, buf] = await Promise.all([T.city ? new CityMap(T.id) : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.glb ?? T.id}.glb`, onBytes), this.quality && T.city ? loadPhotos(BASE) : null]);
-      const g = await parse(buf), aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
-      g.traverse((m) => {
-        if (!m.isMesh) return;
-        const o = m.material;
-        if (!mats.has(o)) {
+      const [map, buf] = await Promise.all([T.city ? T.link ? new CityMap(T.id) : fetch(`${BASE}planos/${T.id}.json`).then((r) => r.ok ? r.json() : null).catch(() => null).then((P) => new CityMap(T.id, P)) : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.glb ?? T.id}.glb`, onBytes), this.quality && T.city ? loadPhotos(BASE) : null]);
+      await rest(); const g = await parse(buf); await rest(); const aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
+      const used = new Set(); g.traverse((m) => m.isMesh && used.add(m.material));
+      for (const o of used) {
           const soft = o.transparent;
           const fine = this.quality && T.city ? real(o) : null; mats.set(o, fine ? fine : T.city && CITY_MAT[o.name] ? CITY_MAT[o.name](o) : o.name === 'glow' ? new THREE.MeshBasicMaterial({ name: 'glow', vertexColors: true, toneMapped: false }) : o.name === 'water' ? new THREE.MeshStandardMaterial({ name: 'water', vertexColors: true, roughness: .16, metalness: .25 }) : new THREE.MeshLambertMaterial({ name: o.name, map: o.map, color: o.color, vertexColors: o.vertexColors, side: o.side, transparent: soft, alphaTest: o.alphaTest || (soft ? 0.02 : 0), depthWrite: !soft, polygonOffset: soft, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
           if (o.map) o.map.anisotropy = aniso;
           // La luz horneada en los vértices viene en sRGB: sin corregir, la pista queda casi negra
           if (T.baked) mats.get(o).onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb *= pow(vColor.rgb, vec3(.45)) * 1.55;'); };
-        }
+        
+        await rest();
+      }
+      g.traverse((m) => {
+        if (!m.isMesh) return;
+        const o = m.material;
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
         m.castShadow = !T.baked && !/road|ground|arena|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche|aviso)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
-      let cull = null; if (T.city) { const M = []; g.traverse((m) => m.isMesh && M.push(m)); const B = batch(M); for (const m of M) m.parent.remove(m); g.add(...B); cull = new Culler(map, B); }
+      let cull = null; if (T.city) { const M = []; g.traverse((m) => m.isMesh && M.push(m)); const B = soft ? await calmly(batching(M)) : batch(M); for (const m of M) m.parent.remove(m); g.add(...B); await rest(); cull = new Culler(map, B); await rest(); }
       const list = g.userData.trees ?? g.children.find((q) => q.userData.trees)?.userData.trees, trees = list?.length ? new Trees(list, !this.quality) : null; if (trees) g.add(trees.group);
+      // Texturas a la tarjeta gráfica desde ya, de a una, y no en el primer cuadro en que aparecen
+      for (const m of mats.values()) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) if (m[k]?.image && !m[k].isDataArrayTexture) { this.renderer.initTexture(m[k]); await rest(); }
       return ({ group: g, map, trees, cull, lit: [...mats.values()].filter((m) => m.userData.lit), glow: [...mats.values()].filter((m) => m.name === 'glow') });
     }
   }
   async setTrack(T, onBytes) {
     const t = await this.load(T, onBytes); this.tracks.delete(T.id); this.tracks.set(T.id, Promise.resolve(t));
     // Se conservan los tres mapas más recientes; los demás liberan memoria
-    for (const [id, q] of [...this.tracks].slice(0, -3)) { this.tracks.delete(id); q.then(({ group, trees }) => { trees?.dispose(); if (trees) group.remove(trees.group); group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); m.material.map?.dispose(); m.material.emissiveMap?.dispose(); m.material.dispose(); } }); }).catch(() => {}); }
+    for (const [id, q] of [...this.tracks].slice(0, -3)) { this.tracks.delete(id); q.then(({ group, trees }) => { trees?.dispose(); if (trees) group.remove(trees.group); group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (!m.material.map?.userData.keep) m.material.map?.dispose(); m.material.emissiveMap?.dispose(); m.material.dispose(); } }); }).catch(() => {}); }
     if (this.track) this.scene.remove(this.track.group);
     this.track = t; this.scene.add(t.group);
     this.light(T, this.ambience); return t.map;
@@ -181,8 +193,9 @@ export class World {
   }
   // Reflejos del entorno real en la carrocería: una cara del cubo por cuadro, y al completar las seis se actualiza
   #reflect(at) {
-    const r = this.renderer; if (this.face < 0) { if (this.at.distanceTo(at) < 7) return; this.at.copy(at); this.probe.position.set(at.x, at.y + 1.3, at.z); this.probe.coordinateSystem = r.coordinateSystem; this.probe.updateCoordinateSystem(); this.probe.updateMatrixWorld(true); this.face = 0; }
-    if (this.face < 6) { const v = this.car?.group.visible, c = this.probe.children[this.face], a = r.shadowMap.autoUpdate, S = this.sky.position.clone(); if (this.car) this.car.group.visible = false; this.others.visible = false; this.sky.position.copy(this.probe.position); r.shadowMap.autoUpdate = false; this.cube.texture.generateMipmaps = false; const H = this.sky.material.uniforms; H.useHdr.value = H.hdr.value ? 1 : 0; r.setRenderTarget(this.cube, this.face); this.track?.cull ? this.track.cull.all(() => r.render(this.scene, c)) : r.render(this.scene, c); H.useHdr.value = 0; r.setRenderTarget(null); r.shadowMap.autoUpdate = a; this.sky.position.copy(S); this.others.visible = true; if (this.car) this.car.group.visible = v; this.face++; return; }
+    const r = this.renderer; if (this.face < 0) { const t = performance.now(), d = this.at.distanceTo(at); if (d < 7 || d < 400 && t - (this.shot ?? 0) < 1400) return; this.shot = t; this.odd = false; this.at.copy(at); this.probe.position.set(at.x, at.y + 1.3, at.z); this.probe.coordinateSystem = r.coordinateSystem; this.probe.updateCoordinateSystem(); this.probe.updateMatrixWorld(true); this.face = 0; }
+    if (this.odd = !this.odd) return; // una cara cada dos cuadros
+    if (this.face < 6) { const v = this.car?.group.visible, c = this.probe.children[this.face], a = r.shadowMap.autoUpdate, S = this.sky.position.clone(); if (this.car) this.car.group.visible = false; this.others.visible = false; this.sky.position.copy(this.probe.position); r.shadowMap.autoUpdate = false; this.cube.texture.generateMipmaps = false; const H = this.sky.material.uniforms; H.useHdr.value = H.hdr.value ? 1 : 0; r.setRenderTarget(this.cube, this.face); r.render(this.scene, c); H.useHdr.value = 0; r.setRenderTarget(null); r.shadowMap.autoUpdate = a; this.sky.position.copy(S); this.others.visible = true; if (this.car) this.car.group.visible = v; this.face++; return; }
     this.face = -1; const old = this.live; this.live = this.pm.fromCubemap(this.cube.texture); CarView.env = this.live.texture; CarView.level = LOOKS[this.ambience].car; this.old?.dispose(); this.old = old;
   }
 }

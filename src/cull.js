@@ -24,29 +24,34 @@ export class Horizon {
   }
   // ¿Está tapada una caja? Con margen a favor de dibujar
   hides(x0, y1, z0, x1, z1) {
-    if (this.x === undefined) return false; const { x, y, z } = this, nx = Math.max(x0 - x, 0, x - x1), nz = Math.max(z0 - z, 0, z - z1), near = Math.hypot(nx, nz) - 1.2; if (near < 14) return false; const cx = (x0 + x1) / 2 - x, cz = (z0 + z1) / 2 - z, mid = Math.atan2(cx, cz); let lo = 0, hi = 0, far = 0; for (const X of [x0 - x, x1 - x]) for (const Z of [z0 - z, z1 - z]) { let a = Math.atan2(X, Z) - mid; if (a > Math.PI) a -= TAU; else if (a < -Math.PI) a += TAU; if (a < lo) lo = a; if (a > hi) hi = a; far = Math.max(far, X * X + Z * Z); }
-    const h = y1 + .6 - y, t = h > 0 ? h / near : h / (Math.sqrt(far) + 1.2), m = 1.2 / near, i0 = Math.floor((mid + lo - m) / STEP), i1 = Math.floor((mid + hi + m) / STEP); if (i1 - i0 > BINS / 2) return false;
+    if (this.x === undefined) return false; const { x, y, z } = this, nx = Math.max(x0 - x, 0, x - x1), nz = Math.max(z0 - z, 0, z - z1), near = Math.hypot(nx, nz) - 2.2; if (near < 14) return false; const cx = (x0 + x1) / 2 - x, cz = (z0 + z1) / 2 - z, mid = Math.atan2(cx, cz); let lo = 0, hi = 0, far = 0; for (const X of [x0 - x, x1 - x]) for (const Z of [z0 - z, z1 - z]) { let a = Math.atan2(X, Z) - mid; if (a > Math.PI) a -= TAU; else if (a < -Math.PI) a += TAU; if (a < lo) lo = a; if (a > hi) hi = a; far = Math.max(far, X * X + Z * Z); }
+    const h = y1 + .6 - y, t = h > 0 ? h / near : h / (Math.sqrt(far) + 2.2), m = 2.2 / near, i0 = Math.floor((mid + lo - m) / STEP), i1 = Math.floor((mid + hi + m) / STEP); if (i1 - i0 > BINS / 2) return false;
     for (let i = i0; i <= i1; i++) { const B = this.bins[(i % BINS + BINS) % BINS]; let k = B.length - 1; while (k >= 0 && B[k][0] > near) k--; if (k < 0 || B[k][1] < t) return false; } return true;
   }
 }
 // Parte una malla grande en zonas cuadradas según dónde cae cada triángulo (al cargar, para no engordar la descarga)
 const ZONE = 128;
-export function split(m) {
+export function split(m) { return drain(splitting(m)); }
+const drain = (g) => { let r; while (!(r = g.next()).done); return r.value; };
+// Lo mismo por partes: cede el paso cada pocos milisegundos para no trabar el juego mientras se maneja
+export async function calmly(g, budget = 3.5) { let t = performance.now(), r; while (!(r = g.next()).done) if (performance.now() - t > budget) { await new Promise((k) => requestAnimationFrame(() => setTimeout(k))); t = performance.now(); } return r.value; }
+function* splitting(m) {
   if (Object.values(m.geometry.attributes).some((a) => a.isInterleavedBufferAttribute)) deinterleaveGeometry(m.geometry); const g = m.geometry, I = g.index.array, P = g.attributes.position, e = m.matrix.elements, n = I.length / 3, cells = new Map(), cell = (t) => { let x = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I[t * 3 + k]; x += P.getX(i); z += P.getZ(i); } return (Math.floor((x / 3 * e[0] + e[12]) / ZONE) + 500) * 1000 + Math.floor((z / 3 * e[10] + e[14]) / ZONE) + 500; };
-  for (let t = 0; t < n; t++) { const c = cell(t); let L = cells.get(c); if (!L) cells.set(c, L = []); L.push(t); } if (cells.size === 1) return [g];
-  const map = new Int32Array(P.count), out = []; for (const L of cells.values()) { map.fill(-1); const from = [], idx = P.count > 65535 ? new Uint32Array(L.length * 3) : new Uint16Array(L.length * 3); let k = 0; for (const t of L) for (let q = 0; q < 3; q++) { const i = I[t * 3 + q]; if (map[i] < 0) { map[i] = from.length; from.push(i); } idx[k++] = map[i]; } const s = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) { const w = a.itemSize, A = new a.array.constructor(from.length * w); for (let i = 0; i < from.length; i++) for (let q = 0; q < w; q++) A[i * w + q] = a.array[from[i] * w + q]; s.setAttribute(name, new THREE.BufferAttribute(A, w, a.normalized)); } s.setIndex(new THREE.BufferAttribute(idx, 1)); out.push(s); } g.dispose(); return out;
+  for (let t = 0; t < n; t++) { if (t % 3000 === 2999) yield; const c = cell(t); let L = cells.get(c); if (!L) cells.set(c, L = []); L.push(t); } if (cells.size === 1) return [g];
+  const map = new Int32Array(P.count), out = []; for (const L of cells.values()) { yield; map.fill(-1); const from = [], idx = P.count > 65535 ? new Uint32Array(L.length * 3) : new Uint16Array(L.length * 3); let k = 0; for (const t of L) for (let q = 0; q < 3; q++) { const i = I[t * 3 + q]; if (map[i] < 0) { map[i] = from.length; from.push(i); } idx[k++] = map[i]; } const s = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) { const w = a.itemSize, A = new a.array.constructor(from.length * w); for (let i = 0; i < from.length; i++) for (let q = 0; q < w; q++) A[i * w + q] = a.array[from[i] * w + q]; s.setAttribute(name, new THREE.BufferAttribute(A, w, a.normalized)); } s.setIndex(new THREE.BufferAttribute(idx, 1)); out.push(s); } g.dispose(); return out;
 }
 // Une las zonas que comparten material en un solo objeto que descarta cada zona por separado
-export function batch(meshes) {
+export const batch = (meshes) => drain(batching(meshes));
+export function* batching(meshes) {
   const by = new Map(); for (const m of meshes) { const k = m.material; by.has(k) ? by.get(k).push(m) : by.set(k, [m]); } const out = [];
-  for (const [mat, src] of by) { const L = []; for (const m of src) { m.updateMatrix(); for (const g of split(m)) L.push([g, m.matrix]); } let nv = 0, ni = 0; for (const [g] of L) { nv += g.attributes.position.count; ni += g.index.count; } const B = new THREE.BatchedMesh(L.length, nv, ni, mat); B.name = mat.name; B.castShadow = src[0].castShadow; B.receiveShadow = true; B.matrixAutoUpdate = false; B.sortObjects = !mat.transparent; B.userData.box = []; for (const [g, M] of L) { const id = B.addInstance(B.addGeometry(g)); B.setMatrixAt(id, M); g.computeBoundingBox(); B.userData.box[id] = g.boundingBox.clone().applyMatrix4(M); g.dispose(); } B.computeBoundingSphere(); B.computeBoundingBox(); out.push(B); }
+  for (const [mat, src] of by) { const L = []; for (const m of src) { m.updateMatrix(); for (const g of yield* splitting(m)) L.push([g, m.matrix]); } let nv = 0, ni = 0; for (const [g] of L) { nv += g.attributes.position.count; ni += g.index.count; } const B = new THREE.BatchedMesh(L.length, nv, ni, mat); B.name = mat.name; B.castShadow = src[0].castShadow; B.receiveShadow = true; B.matrixAutoUpdate = false; B.sortObjects = !mat.transparent; B.userData.box = []; for (const [g, M] of L) { yield; const id = B.addInstance(B.addGeometry(g)); B.setMatrixAt(id, M); g.computeBoundingBox(); B.userData.box[id] = g.boundingBox.clone().applyMatrix4(M); g.dispose(); } B.boundingBox = new THREE.Box3(); for (const b of B.userData.box) B.boundingBox.union(b); B.boundingSphere = B.boundingBox.getBoundingSphere(new THREE.Sphere()); out.push(B); yield; }
   return out;
 }
 export class Culler {
   constructor(map, batches) { this.H = new Horizon(occluders(map)); this.B = batches; this.on = true; this.hid = 0; this.f = new THREE.Frustum(); this.M = new THREE.Matrix4(); this.s = new THREE.Sphere(); this.ready = false; }
   // `keep`: radio en el que nada se oculta, porque todavía puede dar sombra
   update(camera, keep) {
-    const c = camera.position; if (this.ready && this.at && Math.abs(c.x - this.at.x) + Math.abs(c.y - this.at.y) + Math.abs(c.z - this.at.z) < .8) return; // el margen de `hides` cubre ese paso
+    const c = camera.position; if (this.ready && this.at && Math.abs(c.x - this.at.x) + Math.abs(c.y - this.at.y) + Math.abs(c.z - this.at.z) < 2) return; // el margen de `hides` cubre ese paso
     this.at = c.clone(); this.H.build(c.x, c.y, c.z); this.ready = true; this.hid = 0;
     for (const B of this.B) { const L = B.userData.box; for (let i = 0; i < L.length; i++) { const b = L[i], nx = Math.max(b.min.x - c.x, 0, c.x - b.max.x), nz = Math.max(b.min.z - c.z, 0, c.z - b.max.z), h = this.on && nx * nx + nz * nz > keep * keep && this.H.hides(b.min.x, b.max.y, b.min.z, b.max.x, b.max.z); if (h) this.hid++; if (B.getVisibleAt(i) === h) B.setVisibleAt(i, !h); } }
   }

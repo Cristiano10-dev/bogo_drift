@@ -72,13 +72,14 @@ const facade = (w, h, bay, glass, open = .48, ph = 'concreto') => ({
 });
 Object.assign(KIND, { f_local: facade(118 / 128, 112 / 128, 3.5, '.012,.016,.018', .86), f_ladrillo: facade(66 / 128, 74 / 128, 3.25, '.012,.017,.02', .48, 'ladrillo'), f_gris: facade(92 / 128, 62 / 128, 3.25, '.012,.018,.022'), f_vidrio: facade(116 / 128, 104 / 128, 3.5, '.016,.034,.042'), f_neon: facade(104 / 128, 78 / 128, 3.25, '.012,.013,.02') });
 KIND.arena = { ph: 'arena', a: 'vec2 wp=vWp.xz;float nr=1.-smoothstep(10.,70.,length(vViewPosition)),du=fbm(wp*.05);diffuseColor.rgb*=(.8+.36*du);diffuseColor.rgb*=phCol(wp/3.4,1.);', r: 'roughnessFactor=.93;', n: 'normal=grainy(nonPerturbedNormal,wp*.05,.35);normal=phNor(normal,wp/3.4,.9,1.,vec3(1,0,0),vec3(0,0,1));' };
-const ALIAS = {};
+const ALIAS = {}, faces = {};
 
 // Convierte el material del modelo; devuelve null si ese nombre no tiene versión realista
 export function real(o) {
   const kind = KIND[o.name] ? o.name : ALIAS[o.name]; if (!kind) return null; const k = KIND[kind];
   const m = new THREE.MeshStandardMaterial({ name: o.name, map: o.map, vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: { water: 1.1, f_vidrio: 1.7, pintura: 1.5, vidrio: 1.9 }[o.name] ?? 1 }); if (/^f_|ventana/.test(kind)) { m.emissive.set('#fff'); m.envMapIntensity *= 1.5; } if (kind === 'paint') Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  if (o.map && RELIEF[o.name]) { m.normalMap = fromImage(o.map, RELIEF[o.name]); m.normalScale.set(1, 1); }
+  // Las fachadas son iguales en todas las ciudades: la imagen y su relieve se preparan una sola vez
+  if (o.map && RELIEF[o.name]) { const F = faces[o.name] ??= { map: o.map, n: fromImage(o.map, RELIEF[o.name]) }; if (F.map !== o.map) o.map.image?.close?.(); m.map = F.map; m.map.userData.keep = true; m.normalMap = F.n; m.normalScale.set(1, 1); }
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, { grainN: { value: grain() } }, k.ph ? { phC: { value: photo[k.ph].c }, phN: { value: photo[k.ph].n }, phM: { value: new THREE.Vector3(...PH[k.ph]) } } : {}); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp,vWn;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_BATCHING\nmat4 wm0=modelMatrix*batchingMatrix;\n#else\nmat4 wm0=modelMatrix;\n#endif\nvWp=(wm0*vec4(transformed,1.)).xyz;vWn=normalize(mat3(wm0)*objectNormal);').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>`).replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${HEAD}${k.ph ? PHOTO : ''}`).replace('#include <color_fragment>', `#include <color_fragment>\n${k.a}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n`).replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${k.r}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${k.n}`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${k.e ?? ''}`).replace('#include <opaque_fragment>', 'outgoingLight=min(outgoingLight,vec3(30.));\n#include <opaque_fragment>');
