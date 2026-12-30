@@ -26,6 +26,7 @@ import { Ranking } from './ranking.js';
 import { Scenes, Radio, before, after } from './scenes.js';
 import { Story, RACES, CHAPTERS, CLASSES, CREW, START, END, info, inClass, money } from './story.js';
 import { Cine } from './cine.js';
+import { Chat, clean as cleanText, FRASES } from './chat.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -359,7 +360,7 @@ world.ambience = ambNow(); setupUi(); trio('repSet', 'rep', [{ id: 'si', name: '
 $('pauseBtn').onclick = () => pause(true); $('resume').onclick = () => pause(false); const again = () => { if (net.city) { go({ left: 0, hold: 0 }); return; } if (net.active && !net.host) return; if (net.active) net.start(mode.secs); else go({ left: mode.secs ?? 0, hold: 0 }); };
 $('respawn').onclick = () => { pause(false); respawn(); }; $('restart').onclick = again; $('exit').onclick = garage; $('exit2').onclick = leave; $('again').onclick = again;
 $('mute').onclick = () => { sound.mute(!sound.muted); $('mute').textContent = sound.muted ? 'Activar sonido' : 'Silenciar'; };
-$('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara (la última es de cine)'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['T', 'Ver el ranking de duelos'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
+$('keys').innerHTML = [['W / ↑', 'Acelerar'], ['S / ↓', 'Frenar y reversa'], ['A D / ← →', 'Doblar'], ['Espacio', 'Freno de mano'], ['R', 'Volver a la pista'], ['C', 'Cambiar cámara (la última es de cine)'], ['M', 'Abrir el mapa de Bogo y elegir ruta'], ['T', 'Ver el ranking de duelos'], ['N', 'Silenciar'], ['E', 'Retar o aceptar un duelo'], ['Q', 'Rechazar o abandonar el duelo'], ['Enter', 'Escribir en el chat'], ['Mando', 'Gatillos, stick izquierdo y A']].map(([k, t]) => `<b>${k}</b><span>${t}</span>`).join('');
 $('credits').onclick = () => $('creditsBox').showModal(); $('creditsClose').onclick = () => $('creditsBox').close();
 $('creditList').innerHTML = [...CARS, ...TRACKS].filter((c) => !c.own).map((c) => `<li><a href="${c.url}" target="_blank" rel="noopener">${c.name}</a><br>${c.author}, ${c.license}</li>`).join('');
 addEventListener('visibilitychange', () => { if (document.hidden) { pause(true); sound.update(car, false); } });
@@ -369,7 +370,7 @@ const input = new Input((code, e) => {
   if (screen === 'menu') { if (code === 'ArrowLeft' && !['radio', 'text'].includes(document.activeElement?.type)) step(-1); if (code === 'ArrowRight' && !['radio', 'text'].includes(document.activeElement?.type)) step(1); if (code === 'Enter' && document.activeElement === document.body) $('go').click(); return; }
   if (code === 'Escape' || code === 'KeyP') { e?.preventDefault(); pause(!paused); } // sin preventDefault, la misma pulsación cierra el diálogo
   if (paused) return;
-  if (code === 'KeyE' && !tripGo()) challenge(); if (code === 'KeyQ' && !tripStay()) duel.quit(); if (code === 'KeyR') respawn(); if (code === 'KeyC') nextCam(); if (code === 'KeyM') openMap(); if (code === 'KeyT') openRank(); if (code === 'KeyN') $('mute').click();
+  if (code === 'Enter' && chatOn()) { e?.preventDefault(); chatOpen(true); return; } if (code === 'KeyE' && !tripGo()) challenge(); if (code === 'KeyQ' && !tripStay()) duel.quit(); if (code === 'KeyR') respawn(); if (code === 'KeyC') nextCam(); if (code === 'KeyM') openMap(); if (code === 'KeyT') openRank(); if (code === 'KeyN') $('mute').click();
 });
 
 // ---------- En línea ----------
@@ -410,6 +411,7 @@ const net = new Net({
     if (w.v === 1) { if (w.b !== net.me) news(`${a} y ${b} compiten hacia ${g.n}`); return; }
     const k = `${id}${w.k}`; if (w.v !== 2 || heard.has(k) || !Number.isFinite(w.t) || w.b === net.me) return; heard.add(k); if (heard.size > 200) heard.clear(); const c = Number.isInteger(w.n) && w.n > 1 && w.n < 1e5 ? `. Lleva ${w.n} victorias` : ''; news((w.q ? `${a} le ganó a ${b} por abandono` : `${a} le ganó a ${b}. ${g.n} en ${clockText(Math.min(999, Math.max(0, w.t)))}`) + c, 'hot'); sound.chime([0, 7]);
   },
+  chat(p, m, q) { const t = chat.heard(p, m, q, performance.now()); if (t && screen === 'play') { chatAdd(p, t); rivals.say(p.id, t); } },
   closed(text) { rivals.clear(); raceOn = false; if (screen === 'play') garage(); goTo(); roomUi(); $('onlineMsg').textContent = text; if (!$('onlineBox').open) $('onlineBox').showModal(); },
 });
 setInterval(() => { if (net.active && car && screen === 'play') net.send(car, score.points, score.total, fin); }, 50);
@@ -437,6 +439,8 @@ const rivals = {
       e.view.update(s, s, map, dt); if (D < 75) { this.close++; fx.emit(dt / crew, s, e.view, map, tint, dust); } else e.view.fx.last.fill(null);
     }
   },
+  // Globo de texto sobre el auto de quien habla
+  say(id, t) { const e = this.views.get(id); if (!e) return; e.bub?.remove(); const b = e.bub = document.createElement('q'); b.textContent = t; e.tag.prepend(b); setTimeout(() => { b.remove(); }, 6000); },
   tags() {
     const v = new THREE.Vector3(), c = world.camera;
     for (const [id, e] of this.views) {
@@ -445,6 +449,20 @@ const rivals = {
     }
   },
 };
+// ---------- Chat ----------
+const chat = new Chat(store), chatOn = () => net.active && screen === 'play' && chat.on && !tale(); let chatWho = null;
+$('chatFast').replaceChildren(...FRASES.map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { chatSend(t); chatOpen(false); }; return b; }));
+function chatAdd(p, text, me = false) {
+  const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.disabled = me; li.style.setProperty('--c', colorOf(p.id)); b.onclick = () => chatMenu(li, p); li.append(b, ' ' + text); const L = $('chatLog'); L.append(li); while (L.children.length > 30) L.firstChild.remove(); L.scrollTop = 1e6;
+  setTimeout(() => li.classList.add('old'), 11000); if (!me) { sound.chime([19], 'sine', .05); if ($('chatBox').hidden) $('chatDot').hidden = false; }
+}
+function chatMenu(li, p) { if (li.querySelector('.callar')) { li.querySelector('.callar').remove(); return; } const b = document.createElement('button'); b.type = 'button'; b.className = 'callar'; b.textContent = `Silenciar a ${p.name}`; b.onclick = () => { chat.silence(p); for (const q of [...$('chatLog').children]) if (q.firstChild.textContent === p.name) q.remove(); const n = document.createElement('li'); n.textContent = `Ya no verás mensajes de ${p.name}`; $('chatLog').append(n); setTimeout(() => n.classList.add('old'), 6000); }; li.append(b); }
+function chatSend(t) { const x = cleanText(t); if (!x || !chatOn()) return false; if (!chat.mine.ok(performance.now())) { $('chatNote').textContent = 'Vas muy rápido. Espera un momento.'; return false; } net.say(x); chatAdd({ id: net.me, name: net.players[net.slot]?.name ?? 'Tú' }, x, true); return true; }
+function chatOpen(v) { if (v && (!chatOn() || paused)) return; $('chatBox').hidden = !v; $('chat').classList.toggle('open', v); document.body.classList.toggle('chateando', v); if (v) { input.clear(); $('chatNote').textContent = net.city ? 'Lo ve toda la ciudad. No compartas datos personales.' : 'Lo ve tu sala.'; $('chatDot').hidden = true; $('chatLog').scrollTop = 1e6; $('chatIn').focus({ preventScroll: true }); } else $('chatIn').blur(); }
+function chatUi() { const on = chatOn(); if ($('chat').hidden === on) { $('chat').hidden = $('chatBtn').hidden = !on; if (!on) { chatOpen(false); if (!net.active) { $('chatLog').replaceChildren(); chat.reset(); } } } }
+$('chatForm').onsubmit = (e) => { e.preventDefault(); if (!$('chatIn').value.trim()) { chatOpen(false); return; } if (chatSend($('chatIn').value)) { $('chatIn').value = ''; chatOpen(false); } }; $('chatIn').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') chatOpen(false); };
+$('chatBtn').onclick = () => { chatOpen($('chatBox').hidden); $('chatBtn').blur(); }; $('chatOff').onclick = () => { chat.toggle(false); chatOpen(false); news('Chat apagado. Se enciende en Ayuda de drift.'); chatSet(); }; $('chatFree').onclick = () => { chat.free(); $('chatFree').textContent = 'Listo, ya los oyes a todos'; };
+const chatSet = () => trio('chatSet', 'chat', [{ id: 'si', name: 'Encendido' }, { id: 'no', name: 'Apagado' }], chat.on ? 'si' : 'no', (v) => chat.toggle(v === 'si')); chatSet();
 const WHY = { 'peer-unavailable': 'No existe una sala con ese código. Revisa que siga abierta y que ambos usen la misma versión del juego.', full: 'La sala ya tiene 4 jugadores.', timeout: 'No se pudo conectar ni directo ni por relevo. Desactiven VPN o bloqueadores y vuelvan a intentar.', silent: 'Llegamos al servidor, pero la sala no respondió. Revisa el código y que quien la creó tenga el juego abierto.', server: 'No se pudo llegar a los servidores de salas. Revisa internet, VPN o bloqueadores.' };
 async function connect(fn, msg) {
   const name = cleanName($('pName').value), b = $('onlineForm').querySelectorAll('button'); store.set('name', name); $('onlineMsg').textContent = msg; b.forEach((x) => { x.disabled = true; });
@@ -626,7 +644,7 @@ function frame(now) {
   if (shot?.done) stopReplay();
   if (live || screen === 'play' && net.active) { fx.update(rt, world.renderer.domElement.height); hud.update(dt); world.adapt(ms); }
   pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (scenes.on) scenes.frame(dt); else if (!paused || net.active) camera(Q, dt, E);
-  if (tale() && live && !fin) { const T = now / 1000; if (hold <= 0 && !radio.at.salida) radio.say('salida', T); radio.update(T, standings().findIndex((q) => q.me) + 1, prog.lap, laps()); } else if (radio.off && now / 1000 > radio.off) { radio.off = 0; sub('', ''); } rivals.tags(); fanTags(); parked.update(dt, world.camera, world.track?.cull); tanques.update(Math.min(dt, .05), world.camera, screen === 'play' ? car : null, pump); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
+  if (tale() && live && !fin) { const T = now / 1000; if (hold <= 0 && !radio.at.salida) radio.say('salida', T); radio.update(T, standings().findIndex((q) => q.me) + 1, prog.lap, laps()); } else if (radio.off && now / 1000 > radio.off) { radio.off = 0; sub('', ''); } rivals.tags(); fanTags(); chatUi(); parked.update(dt, world.camera, world.track?.cull); tanques.update(Math.min(dt, .05), world.camera, screen === 'play' ? car : null, pump); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
 }
 window.bogo = { fan, pump, tanques, scenes, radio, story, crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
 carIdx = cityCar(); setCam([0, 1, 2, 3].includes(store.get('cam')) ? store.get('cam') : 0); requestAnimationFrame(frame); loadTrack();

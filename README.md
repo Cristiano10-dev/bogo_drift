@@ -19,6 +19,10 @@ En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanqu
 
 En la ciudad, los demás pilotos usan un modelo liviano (`public/lite`, unos 11.000 triángulos y 6 dibujos, frente a 85.000 y 46 del completo). Se generan con `node tools/make-lite.mjs [id …]`: hazlo cada vez que agregues o cambies un auto. Los estados repetidos por varios relevos se descartan sin interpretarlos y el retraso de cada rival se adapta a su conexión (`src/net.js`).
 
+## Chat en línea
+
+`Enter` o el botón de mensaje. En la ciudad lo ve toda la ciudad; en una sala privada, sólo la sala. Las reglas están en `src/chat.js`: tapa insultos, enlaces, correos y teléfonos, limita la frecuencia y permite silenciar a alguien o apagar el chat. Los mensajes no se guardan. En la ciudad pasan por relevos MQTT públicos, así que no son privados.
+
 ## Fluidez
 
 - El plano de cada ciudad se guarda calculado en `public/planos` (lo escribe `tools/make-city.mjs`), porque armarlo toma más de un segundo. En carretera, la ciudad de destino se prepara por partes para no interrumpir.

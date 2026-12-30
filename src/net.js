@@ -97,7 +97,7 @@ export class Net {
       if (this.players.length >= MAX_PLAYERS) { c.send({ t: 'full' }); setTimeout(() => c.close(), 500); return; }
       this.conns.set(id, c); this.players.push({ id, name: cleanName(m.name), car: okCar(m.car) }); this.#sync();
       const r = this.race; if (r && this.mode !== 'race') { const left = r.endAt ? (r.endAt - performance.now()) / 1000 : 0; if (!r.endAt || left > 8) c.send({ t: 'start', left: r.endAt ? Math.min(left, 90) : 0, hold: 0 }); }
-    } else if (m.t === 'car' && pl) { pl.car = okCar(m.car); this.#sync(); } else if (m.t === 's' && pl) this.#state(id, m.s, true);
+    } else if (m.t === 'car' && pl) { pl.car = okCar(m.car); this.#sync(); } else if (m.t === 'm' && pl && typeof m.m === 'string' && m.m.length < 400 && Number.isInteger(m.q)) { this.on.chat(pl, m.m, m.q); this.#all({ t: 'm', id, m: m.m, q: m.q }, id); } else if (m.t === 's' && pl) this.#state(id, m.s, true);
   }
   #gone(id) { if (!this.conns.delete(id)) return; this.players = this.players.filter((p) => p.id !== id); this.#sync(); }
 
@@ -130,11 +130,14 @@ export class Net {
       if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car, pid: Array.isArray(m.r) ? m.r[0] : null }); this.on.met(id); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
     }
     if (m.to !== undefined) { if (m.to === this.me && p) this.on.direct(id, m.k); return; }
+    if (m.m !== undefined) { if (p) this.on.chat(p, m.m, m.q); return; }
     if (m.w) { if (p && typeof m.w === 'object') this.on.news(id, m.w); return; }
     const r = this.remotes.get(id), s = r && unpack(m.s); if (!s || Math.abs(s.x) > 2600 || Math.abs(s.z) > 2600 || Math.abs(s.y) > 250) return; r.slow = true; r.seen = now; r.push(s, now);
   }
   tell(to, k) { if (this.city) this.#cast({ to, k }); }
   shout(w) { if (this.city) this.#cast({ w }); }
+  // Chat: en la ciudad lo oye toda la ciudad; en una sala, sólo la sala
+  say(m) { if (!this.active) return; const q = this.said2 = (this.said2 ?? Date.now() % 1e9) + 1; if (this.city) this.#cast({ m, q }); else this.#all(this.host ? { t: 'm', id: this.me, m, q } : { t: 'm', m, q }); }
   #left(id) { this.on.left(id); this.players = this.players.filter((q) => q.id !== id); this.#remotes(); this.on.room(); }
   #street(car, live, total) { // 10 estados por segundo (menos si hay mucha gente), presencia cada 2,5 s y limpieza de quien se fue sin avisar
     const now = performance.now(); if (this.tick++ % (this.players.length > 8 ? 3 : 2)) return; this.#cast({ s: pack(++this.seq, now, car, live, total) }); if (now - this.said > 2500) this.#hello();
@@ -186,6 +189,7 @@ export class Net {
         const first = !done; done = true; if (first) ok(); this.#remotes(); this.on.room();
       } else if (!done) return;
       else if (m.t === 'start') this.on.start({ left: Math.min(90, Math.max(0, +m.left || 0)), hold: Math.min(5, Math.max(0, +m.hold || 0)) });
+      else if (m.t === 'm') { const p = this.players.find((q) => q.id === String(m.id)); if (p && p.id !== this.me) this.on.chat(p, m.m, m.q); }
       else if (m.t === 's') this.#state(String(m.id), m.s, false);
     };
     return { data, fail, gone };

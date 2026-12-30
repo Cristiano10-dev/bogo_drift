@@ -3,7 +3,7 @@ export class Input {
   constructor(on) {
     this.k = {}; this.t = {}; this.pad = {};
     addEventListener('keydown', (e) => {
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]') || e.target?.id === 'chatIn') return;
       const a = MAP[e.code]; if (a) { this.k[a] = 1; if (document.body.dataset.screen === 'play') e.preventDefault(); }
       if (!e.repeat) on(e.code, e);
     });
