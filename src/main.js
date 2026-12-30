@@ -13,6 +13,7 @@ import { Replay } from './replay.js';
 import { Air } from './air.js';
 import { Parked } from './parked.js';
 import { noZoom } from './zoom.js';
+import { metrics } from './metrics.js';
 import { Items, KINDS } from './items.js';
 import { Duel } from './duel.js';
 import { Pickups } from './pickups.js';
@@ -25,7 +26,7 @@ import { Cine } from './cine.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-noZoom();
+noZoom(); try { metrics(); } catch (e) { console.warn('métricas', e); }
 const RAD = 180 / Math.PI, MODES = [{ id: 'free', name: 'Libre', note: 'Ciudad Bogo, en línea' }, { id: 'story', name: 'Historia', note: 'Gana y compra autos', laps: 3 }, { id: 'timed', name: '90 seg', note: 'Suma puntos', secs: 90 }, { id: 'race', name: 'Carrera', note: 'Contra rivales', laps: 3 }];
 const laps = () => tale() ? story.at.laps : track.laps ?? mode.laps; // los circuitos largos se corren a una vuelta
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bogo-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } } };
