@@ -396,10 +396,10 @@ async function sensor(nuevo = false) {
   ladeo.on = true; if (!oye) { oye = true; addEventListener('deviceorientation', mide); } manejoUi(); setTimeout(() => { if (ladeo.on && ladeo.crudo === null) no('Tu celular no entrega el movimiento. Seguimos con los botones.'); }, 2500);
 }
 function manejoUi(t) {
-  if (!cel) return; const L = manejo === 'ladear'; document.body.classList.toggle('ladeo', L && ladeo.on); $('timon').hidden = !(L && ladeo.on); $('manejoName').textContent = L ? 'Ladear' : 'Botones'; $('ladeoSec').hidden = !L; for (const i of $('manejo').querySelectorAll('input')) i.checked = i.value === manejo;
+  if (!cel) return; $('todaBtn').hidden = !marco()?.falta(); const L = manejo === 'ladear'; document.body.classList.toggle('ladeo', L && ladeo.on); $('timon').hidden = !(L && ladeo.on); $('manejoName').textContent = L ? 'Ladear' : 'Botones'; $('ladeoSec').hidden = !L; for (const i of $('manejo').querySelectorAll('input')) i.checked = i.value === manejo;
   $('manejoN').textContent = t ?? (L ? 'Ladea el celular como un timón. Si lo ladeas con fuerza mientras aceleras, el carro suelta la cola hacia ese lado.' : 'Flechas para girar, y pedales para acelerar y frenar.');
 }
-const centrar = () => { if (ladeo.crudo === null) return; store.set('centro', Math.round(ladeo.centra() * 10) / 10); $('timon').classList.add('ok'); setTimeout(() => $('timon').classList.remove('ok'), 500); sound.chime([12], 'sine', .12); };
+$('todaBtn').onclick = () => { $('setup').close(); marco()?.llena(); }; const centrar = () => { if (ladeo.crudo === null) return; store.set('centro', Math.round(ladeo.centra() * 10) / 10); $('timon').classList.add('ok'); setTimeout(() => $('timon').classList.remove('ok'), 500); sound.chime([12], 'sine', .12); };
 $('timon').onclick = () => { centrar(); $('timon').blur(); }; $('centrar').onclick = () => { centrar(); $('manejoN').textContent = 'Listo: esa posición es el centro.'; };
 if (cel) $('go').addEventListener('click', () => { marco()?.fija(); sensor(); if (manejo === 'botones' && !store.get('vioLadeo', false)) { store.set('vioLadeo', true); setTimeout(() => news('Nuevo: maneja ladeando el celular. Actívalo en Manejo, en el menú.', 'hot'), 6000); } }); $('resume').addEventListener('click', () => sensor());
 function pause(p) { if (screen !== 'play' || over) return; paused = p; if (p) { input.clear(); $('pause').showModal(); } else $('pause').close(); }
