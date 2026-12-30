@@ -239,3 +239,4 @@ a.link{color:inherit;min-height:44px;display:inline-flex;align-items:center}
 @media (min-width:861px) and (min-height:521px) and (max-height:780px){#kofiMenu{min-height:40px;font-size:15px}#kofiMenu svg{width:26px;height:26px}}
 @media (prefers-reduced-motion:reduce){.vapor{animation:none}}
 @media (max-width:860px) and (min-height:521px){.race:has(#kofiMenu:not([hidden])){max-height:64vh;gap:9px;padding:13px 16px}.race:has(#kofiMenu:not([hidden])) .lab,.race:has(#kofiMenu:not([hidden])) legend{margin-bottom:5px}#kofiMenu{min-height:42px;font-size:15px}#kofiMenu svg{width:26px;height:26px}}
+@media (max-height:520px){#tanque{left:61%;width:min(44vw,372px)}}

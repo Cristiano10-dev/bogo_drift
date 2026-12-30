@@ -13,7 +13,7 @@ npm run dev
 
 ## Estaciones «Tinto y Tanque»
 
-En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanque.js`). Al detenerse en un puesto regalan turbo y drift x2, y desde ahí se puede apoyar el juego en [Ko-fi](https://ko-fi.com/bogodrift). Apoyar no da ventajas. El mismo enlace está en los menús y en los resultados de Historia y Carrera.
+En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanque.js`). Atiende el avatar del creador (`src/avatar.js`), que camina hasta el auto con la manguera. Al detenerse en un puesto regalan turbo y drift x2, y desde ahí se puede apoyar el juego en [Ko-fi](https://ko-fi.com/bogodrift). Apoyar no da ventajas. El mismo enlace está en los menús y en los resultados de Historia y Carrera.
 
 ## Modo historia
 

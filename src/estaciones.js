@@ -16,8 +16,8 @@ export function blocks(s) {
   const at = (u, v, o) => { const [x, z] = put(s, u, v); return { x, z, y0: 0, fix: 1, ...o }; };
   return [...[-2.7, 2.7].map((u) => at(u, 1.5, { t: 'cyl', r: .75, y1: 2.6, k: 'surtidor' })), ...[-6.1, 6.1].map((u) => at(u, 1.5, { t: 'cyl', r: .8, y1: 5, k: 'surtidor' })), at(0, -6.4, { t: 'box', hx: 7.2, hz: 1.5, y1: 3.8, a: s.yaw, k: 'tienda' }), at(-10.6, 6.3, { t: 'cyl', r: .4, y1: 9, k: 'surtidor' })];
 }
-// Quién atiende y quién espera: Don Chucho y dos clientes
-export const crew = (s) => [[1.2, 1.1, .25, 5], [-4.6, -4.3, .5, 6], [4.9, -4.2, -.4, 3]].map(([u, v, r, m]) => { const [x, z] = put(s, u, v); return { x, z, yaw: s.yaw + r, m }; });
+// Quién acompaña: Don Chucho en la puerta de la tienda y dos clientes. En los surtidores atiende el avatar (tanque.js)
+export const crew = (s) => [[.6, -4.4, 0, 5], [-4.6, -4.3, .5, 6], [4.9, -4.2, -.4, 3]].map(([u, v, r, m]) => { const [x, z] = put(s, u, v); return { x, z, yaw: s.yaw + r, m }; });
 
 // Tanquear: detenerse en un puesto un instante. Cada estación vuelve a servir después de un minuto
 export class Pump {
