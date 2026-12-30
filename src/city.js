@@ -13,7 +13,10 @@ import { stations, blocks } from './estaciones.js';
 import { vallas, postes } from './vallas.js';
 export { K, FLOOR, sd };
 
-export const LIM = grow(BASE_LIM), DEFS = Object.fromEntries([bogo, medellin, cali, tokio, losangeles, dubai, ...LINKS].map((d) => [d.id, d]));
+// Ningún árbol en la calzada: se quita con su tronco, que también choca. Medidas del plano; el margen, en metros
+const despeja = (P, vias) => { const out = P.trees.filter((t) => vias.edge(t.x * K, t.z * K) < 1.9); if (!out.length) return P; const at = new Set(out.map((t) => t.x + ',' + t.z)); P.trees = P.trees.filter((t) => !at.has(t.x + ',' + t.z)); P.solids = P.solids.filter((q) => !(q.t === 'cyl' && q.k === null && q.r <= .5 && at.has(q.x + ',' + q.z))); return P; };
+const limpia = (d) => d.vias ? { ...d, plan: () => despeja(d.plan(), d.vias) } : d;
+export const LIM = grow(BASE_LIM), DEFS = Object.fromEntries([bogo, medellin, cali, tokio, losangeles, dubai, ...LINKS].map((d) => [d.id, limpia(d)]));
 const CELL = 16, FAR = 4, key = (i, j) => (i + 512) * 1024 + j + 512;
 export class CityMap {
   // `plano`: el resultado de `plan()` ya calculado (public/planos). Calcularlo toma más de un segundo y congelaría el juego
