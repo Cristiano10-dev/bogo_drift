@@ -30,12 +30,13 @@ export class Horizon {
   }
 }
 // Parte una malla grande en zonas cuadradas según dónde cae cada triángulo (al cargar, para no engordar la descarga)
-const ZONE = 128;
-export function split(m) { return drain(splitting(m)); }
+// Zonas chicas ocultan mejor, pero cada una es un dibujo aparte: donde hay pocos triángulos conviene que sean grandes
+const ZONES = [144, 208, 288, 416], zoneOf = (tris) => ZONES.find((z) => tris / (1500 / z) ** 2 >= 800) ?? ZONES.at(-1);
+export function split(m, zone) { return drain(splitting(m, zone)); }
 const drain = (g) => { let r; while (!(r = g.next()).done); return r.value; };
 // Lo mismo por partes: cede el paso cada pocos milisegundos para no trabar el juego mientras se maneja
-export async function calmly(g, budget = 3.5) { let t = performance.now(), r; while (!(r = g.next()).done) if (performance.now() - t > budget) { await new Promise((k) => requestAnimationFrame(() => setTimeout(k))); t = performance.now(); } return r.value; }
-function* splitting(m) {
+export async function calmly(g, hurry, budget = 3.5) { let t = performance.now(), r; while (!(r = g.next()).done) if (performance.now() - t > budget && !hurry()) { await new Promise((k) => requestAnimationFrame(() => setTimeout(k))); t = performance.now(); } return r.value; }
+function* splitting(m, ZONE = 144) {
   if (Object.values(m.geometry.attributes).some((a) => a.isInterleavedBufferAttribute)) deinterleaveGeometry(m.geometry); const g = m.geometry, I = g.index.array, P = g.attributes.position, e = m.matrix.elements, n = I.length / 3, cells = new Map(), cell = (t) => { let x = 0, z = 0; for (let k = 0; k < 3; k++) { const i = I[t * 3 + k]; x += P.getX(i); z += P.getZ(i); } return (Math.floor((x / 3 * e[0] + e[12]) / ZONE) + 500) * 1000 + Math.floor((z / 3 * e[10] + e[14]) / ZONE) + 500; };
   for (let t = 0; t < n; t++) { if (t % 3000 === 2999) yield; const c = cell(t); let L = cells.get(c); if (!L) cells.set(c, L = []); L.push(t); } if (cells.size === 1) return [g];
   const map = new Int32Array(P.count), out = []; for (const L of cells.values()) { yield; map.fill(-1); const from = [], idx = P.count > 65535 ? new Uint32Array(L.length * 3) : new Uint16Array(L.length * 3); let k = 0; for (const t of L) for (let q = 0; q < 3; q++) { const i = I[t * 3 + q]; if (map[i] < 0) { map[i] = from.length; from.push(i); } idx[k++] = map[i]; } const s = new THREE.BufferGeometry(); for (const [name, a] of Object.entries(g.attributes)) { const w = a.itemSize, A = new a.array.constructor(from.length * w); for (let i = 0; i < from.length; i++) for (let q = 0; q < w; q++) A[i * w + q] = a.array[from[i] * w + q]; s.setAttribute(name, new THREE.BufferAttribute(A, w, a.normalized)); } s.setIndex(new THREE.BufferAttribute(idx, 1)); out.push(s); } g.dispose(); return out;
@@ -44,7 +45,7 @@ function* splitting(m) {
 export const batch = (meshes) => drain(batching(meshes));
 export function* batching(meshes) {
   const by = new Map(); for (const m of meshes) { const k = m.material; by.has(k) ? by.get(k).push(m) : by.set(k, [m]); } const out = [];
-  for (const [mat, src] of by) { const L = []; for (const m of src) { m.updateMatrix(); for (const g of yield* splitting(m)) L.push([g, m.matrix]); } let nv = 0, ni = 0; for (const [g] of L) { nv += g.attributes.position.count; ni += g.index.count; } const B = new THREE.BatchedMesh(L.length, nv, ni, mat); B.name = mat.name; B.castShadow = src[0].castShadow; B.receiveShadow = true; B.matrixAutoUpdate = false; B.sortObjects = !mat.transparent; B.userData.box = []; for (const [g, M] of L) { yield; const id = B.addInstance(B.addGeometry(g)); B.setMatrixAt(id, M); g.computeBoundingBox(); B.userData.box[id] = g.boundingBox.clone().applyMatrix4(M); g.dispose(); } B.boundingBox = new THREE.Box3(); for (const b of B.userData.box) B.boundingBox.union(b); B.boundingSphere = B.boundingBox.getBoundingSphere(new THREE.Sphere()); out.push(B); yield; }
+  for (const [mat, src] of by) { const L = [], zone = zoneOf(src.reduce((a, m) => a + m.geometry.index.count / 3, 0)); for (const m of src) { m.updateMatrix(); for (const g of yield* splitting(m, zone)) L.push([g, m.matrix]); } let nv = 0, ni = 0; for (const [g] of L) { nv += g.attributes.position.count; ni += g.index.count; } const B = new THREE.BatchedMesh(L.length, nv, ni, mat); B.name = mat.name; B.castShadow = src[0].castShadow; B.receiveShadow = true; B.matrixAutoUpdate = false; B.sortObjects = !mat.transparent; B.userData.box = []; for (const [g, M] of L) { yield; const id = B.addInstance(B.addGeometry(g)); B.setMatrixAt(id, M); g.computeBoundingBox(); B.userData.box[id] = g.boundingBox.clone().applyMatrix4(M); g.dispose(); } B.boundingBox = new THREE.Box3(); for (const b of B.userData.box) B.boundingBox.union(b); B.boundingSphere = B.boundingBox.getBoundingSphere(new THREE.Sphere()); out.push(B); yield; }
   return out;
 }
 export class Culler {

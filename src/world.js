@@ -77,8 +77,11 @@ export class World {
   }
   // Calidad según el equipo. Cada escalón suelta primero los efectos más caros y al final algo de resolución.
   // Se mide el promedio, no cuadros sueltos, y nunca se sube y baja en bucle: cada cambio también cuesta un tirón
-  get steps() { return !this.post ? [[0, 1], [0, .86], [0, .74]] : this.fixed ? [[0, 1], [1, 1], [1, .86], [2, .8]] : [[0, 1], [1, 1], [2, 1], [2, .86], [2, .74]]; }
-  step(n) { const L = this.steps; this.lv = Math.max(0, Math.min(L.length - 1, n)); const [cut, k] = L[this.lv]; if (this.post) this.post.cut = cut; if (k !== this.scale) { this.scale = k; this.resize(); } }
+  get steps() { return !this.post ? [[0, 1], [0, .86, 1], [0, .74, 1]] : this.fixed ? [[0, 1], [1, 1], [1, 1, 1], [2, 1, 1], [2, .86, 1], [2, .76, 1]] : [[0, 1], [1, 1], [1, 1, 1], [2, 1, 1], [2, .86, 1], [2, .72, 1]]; } // [efectos, resolución, sombra y bordes livianos]
+  thin(on) { // sombra de la mitad de puntos y suavizado de bordes x2
+    const m = this.sun.shadow, n = [1024, 2048, 4096][this.quality] / (on ? 2 : 1); if (m.mapSize.x !== n) { m.mapSize.setScalar(n); m.map?.dispose(); m.map = null; } const A = this.post?.main, q = on ? 2 : this.quality > 1 ? 4 : 2; if (A && A.samples !== q) { A.samples = q; A.dispose(); }
+  }
+  step(n) { const L = this.steps; this.lv = Math.max(0, Math.min(L.length - 1, n)); const [cut, k, thin] = L[this.lv]; if (this.post) this.post.cut = cut; this.thin?.(!!thin); if (k !== this.scale) { this.scale = k; this.resize(); } }
   adapt(ms) {
     const A = this.ad ??= { n: 0, t: 0, skip: 90, good: 0, top: 0, from: 0 }; if (ms > 200 || A.lock) return; if (A.skip > 0) { A.skip--; return; }
     A.t += Math.min(ms, 60); if (++A.n < 80) return; const m = A.t / A.n; A.t = A.n = 0; const last = this.steps.length - 1;
@@ -92,7 +95,7 @@ export class World {
   // `soft`: se prepara por partes, sin interrumpir a quien está manejando
   load(T, onBytes, soft) { if (!this.tracks.has(T.id)) this.tracks.set(T.id, this.#build(T, onBytes, soft).catch((e) => { this.tracks.delete(T.id); throw e; })); return this.tracks.get(T.id); }
   async #build(T, onBytes, soft) {
-    const rest = () => soft ? new Promise((k) => requestAnimationFrame(() => setTimeout(k))) : null;
+    const hurry = () => this.hurry === T.id, rest = () => soft && !hurry() ? new Promise((k) => requestAnimationFrame(() => setTimeout(k))) : null;
     {
       const [map, buf] = await Promise.all([T.city ? T.link ? new CityMap(T.id) : fetch(`${BASE}planos/${T.id}.json`).then((r) => r.ok ? r.json() : null).catch(() => null).then((P) => new CityMap(T.id, P)) : TrackMap.load(`${BASE}tracks/${T.id}.map.bin`, T.line, onBytes), fetchBytes(`${BASE}tracks/${T.glb ?? T.id}.glb`, onBytes), this.quality && T.city ? loadPhotos(BASE) : null]);
       await rest(); const g = await parse(buf); await rest(); const aniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), mats = new Map();
@@ -112,7 +115,7 @@ export class World {
         m.material = mats.get(o); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix();
         m.castShadow = !T.baked && !/road|ground|arena|kerb|paint|glow|water|snow|^ice|grass|sand|asphalt|asp_n|conc|^(sign|pool|cerro|noche|aviso)$|MountainsPalette$|MiscTrack\.?002/.test(o.name);
       });
-      let cull = null; if (T.city) { const M = []; g.traverse((m) => m.isMesh && M.push(m)); const B = soft ? await calmly(batching(M)) : batch(M); for (const m of M) m.parent.remove(m); g.add(...B); await rest(); cull = new Culler(map, B); await rest(); }
+      let cull = null; if (T.city) { const M = []; g.traverse((m) => m.isMesh && M.push(m)); const B = soft ? await calmly(batching(M), hurry) : batch(M); for (const m of M) m.parent.remove(m); g.add(...B); await rest(); cull = new Culler(map, B); await rest(); }
       const list = g.userData.trees ?? g.children.find((q) => q.userData.trees)?.userData.trees, trees = list?.length ? new Trees(list, !this.quality) : null; if (trees) g.add(trees.group);
       // Texturas a la tarjeta gráfica desde ya, de a una, y no en el primer cuadro en que aparecen
       for (const m of mats.values()) for (const k of ['map', 'emissiveMap', 'normalMap', 'roughnessMap']) if (m[k]?.image && !m[k].isDataArrayTexture) { this.renderer.initTexture(m[k]); await rest(); }
@@ -120,6 +123,7 @@ export class World {
     }
   }
   async setTrack(T, onBytes) {
+    this.hurry = T.id; // ya se está esperando: lo que falte se termina sin pausas
     const t = await this.load(T, onBytes); this.tracks.delete(T.id); this.tracks.set(T.id, Promise.resolve(t));
     // Se conservan los tres mapas más recientes; los demás liberan memoria
     for (const [id, q] of [...this.tracks].slice(0, -3)) { this.tracks.delete(id); q.then(({ group, trees }) => { trees?.dispose(); if (trees) group.remove(trees.group); group.traverse((m) => { if (m.isMesh) { m.geometry.dispose(); if (!m.material.map?.userData.keep) m.material.map?.dispose(); m.material.emissiveMap?.dispose(); m.material.dispose(); } }); }).catch(() => {}); }
@@ -145,14 +149,17 @@ export class World {
   // Cielo HDRI fotográfico: da la luz y los reflejos; se baja aparte y entra cuando llega
   #hdri(id) {
     const U = this.sky.material.uniforms, set = (t) => { U.hdr.value = t; const A = U.a.value.clone().lerp(U.b.value, .5); U.gain.value.copy(A).multiplyScalar(1.15); const u = { day: .055, sunset: .6, night: .28 }[id]; U.turn.value = u - Math.atan2(this.sunDir.z, this.sunDir.x) / 6.28319; };
-    if (!this.quality) return; const q = this.skies[id]; if (q?.isTexture) return set(q); U.hdr.value = null; if (q) return;
-    this.skies[id] = new HDRLoader().loadAsync(`${BASE}sky/${id}.hdr`).then((t) => { t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; this.skies[id] = t; if (this.ambience === id) { set(t); this.#environment(...this.envArgs); if (this.at) this.at.set(1e9, 0, 0); } }).catch(() => { delete this.skies[id]; });
+    if (!this.quality) return; const q = this.skies[id]; if (q?.isTexture) return set(q); U.hdr.value = null; this.#sky(id, set);
+  }
+  #sky(id, set) {
+    if (set) this.setSky = set; if (this.skies[id]) return;
+    this.skies[id] = new HDRLoader().loadAsync(`${BASE}sky/${id}.hdr`).then((t) => { t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; this.skies[id] = t; this.renderer.initTexture(t); if (this.ambience === id) { this.setSky(t); this.#environment(...this.envArgs); if (this.at) this.at.set(1e9, 0, 0); } }).catch(() => { delete this.skies[id]; });
   }
   #environment(gnd, level) { // reflejos de la carrocería a partir del cielo de cada pista
     this.envArgs = [gnd, level]; const U = this.sky.material.uniforms; U.useHdr.value = U.hdr.value ? 1 : 0; const s = new THREE.Scene(), sky = this.sky.clone(); sky.scale.setScalar(0.02); s.add(sky);
     const f = new THREE.Mesh(new THREE.CircleGeometry(45, 24), new THREE.MeshBasicMaterial({ color: gnd })); f.rotation.x = -Math.PI / 2; f.position.y = -2; f.material.color.multiplyScalar(0.55); s.add(f);
-    const pm = new THREE.PMREMGenerator(this.renderer), rt = pm.fromScene(s, 0.01, 0.1, 100);
-    this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = level; pm.dispose(); U.useHdr.value = 0;
+    const pm = this.pmE ??= new THREE.PMREMGenerator(this.renderer), rt = pm.fromScene(s, 0.01, 0.1, 100);
+    this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.scene.environmentIntensity = level; U.useHdr.value = 0;
   }
   // Instancia independiente de un auto; geometría y materiales se comparten entre copias
   async newCar(id, onBytes) {
@@ -171,6 +178,17 @@ export class World {
     if (this.car) this.scene.remove(this.car.group);
     this.car = v; v.group.add(this.head, this.head.target); this.scene.add(v.group); return v;
   }
+  // Deja listos los sombreadores de la ciudad a la que se va, con las luces que tendrá al llegar. Sin esto se compilan
+  // en el primer cuadro y el juego se congela varios segundos, sobre todo en Windows.
+  async warm(T, amb) {
+    const t = await this.load(T, undefined, true), hurry = () => this.hurry === T.id, nap = () => hurry() ? null : new Promise((k) => setTimeout(k, 30)), S = new THREE.Scene(), n = amb === 'night'; this.#sky(amb);
+    const add = (l, on) => { const c = l.clone(); c.visible = on; S.add(c); return c; }; add(this.sun, true); add(this.hemi, true); add(this.head, n); for (const l of this.lamps) add(l, amb !== 'day' && !!T.city && !T.link); S.environment = this.scene.environment; S.fog = this.scene.fog; S.updateMatrixWorld();
+    // Un mismo material da programas distintos según la malla: por instancias, por zonas y según sus atributos
+    const seen = new Set(), L = [], more = this.scene.children.filter((q) => q !== this.track?.group && !q.isLight); for (const g of [t.group, ...more]) g.traverse((m) => { if (!m.isMesh && !m.isPoints && !m.isSprite) return; const G = m.geometry, k = [m.isBatchedMesh, m.isInstancedMesh, !!m.instanceColor, m.receiveShadow, ...Object.keys(G?.attributes ?? {}), G?.attributes.color?.itemSize].join(); let fresh = false; for (const q of [m.material].flat()) if (q && !seen.has(q.uuid + k)) { seen.add(q.uuid + k); fresh = true; } if (fresh) L.push(m); });
+    const r = this.renderer, C = this.camera.clone(); for (const m of L) { if (hurry()) return; const kids = m.children, v = m.visible, a = r.getRenderTarget(); m.children = []; m.visible = true; if (this.post) r.setRenderTarget(this.post.main); let p; try { p = r.compileAsync(m, C, S); } finally { r.setRenderTarget(a); m.children = kids; m.visible = v; } await Promise.race([p, new Promise((k) => setTimeout(k, 4000))]); await nap(); }
+  }
+  // Lo mismo para algo que está por aparecer en el lugar actual
+  ready(g) { const r = this.renderer, a = r.getRenderTarget(); if (this.post) r.setRenderTarget(this.post.main); const p = r.compileAsync(g, this.camera, this.scene); r.setRenderTarget(a); return p; }
   // Prepara los sombreadores antes de mostrar, para el mismo destino en que se va a dibujar
   async compile() { const r = this.renderer; if (this.post) r.setRenderTarget(this.post.main); const p = r.compileAsync(this.scene, this.camera); r.setRenderTarget(null); await p; }
   render(at) {

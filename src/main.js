@@ -41,7 +41,7 @@ const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lit
 // Los celulares sólo dejan sonar lo que nace en un toque: el audio se abre en el primero y se retoma si el sistema lo pausó
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (sound.ctx?.state !== 'running') sound.start(); }, true);
 let vozOn = store.get('voz', true) !== false; const sub = (who, text) => { $('subWho').textContent = who; $('subText').textContent = text; $('escena').classList.toggle('on', !!text); }, scenes = new Scenes({ world, crowd, sound, ui: sub, voice: () => vozOn }), radio = new Radio(sound, sub, () => vozOn);
-parked.load().catch((e) => console.error('estacionados', e)); const cast = crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
+tanques.prep = (g) => world.ready(g); parked.load().catch((e) => console.error('estacionados', e)); const cast = crowd.load(import.meta.env.BASE_URL).catch((e) => console.error('público', e));
 // Si la calidad se eligió a mano se respeta; si el equipo no alcanza, se avisa una vez
 world.fixed = store.get('gfx', null) !== null; { const k = 'nivel' + quality + (world.fixed ? 'f' : ''); world.step(store.get(k, 0)); world.onStep = (n) => store.set(k, n); } world.onSlow = () => news('Tu equipo va justo. Puedes bajar Gráficos en Ayuda de drift', 'bad');
 // El modo libre es la ciudad: siempre se empieza ahí, con un auto al azar. Las demás pistas quedan para 90 seg, carrera y salas privadas
@@ -270,13 +270,17 @@ let map0 = null; // de dónde se viene
 function tripGo() { const p = trip.ask; if (!p) return false; travel(CITIES.find((c) => c.id === p.link), (m) => m.starts[p.end], p.end); return true; }
 function tripStay() { if (!trip.ask) return false; trip.no = trip.ask; trip.ask = null; $('trip').hidden = true; return true; }
 $('tripYes').onclick = () => { tripGo(); $('tripYes').blur(); }; $('tripNo').onclick = () => { tripStay(); $('tripNo').blur(); };
+// Deja que la pantalla de carga alcance a dibujarse antes de un trabajo pesado
+const painted = () => new Promise((k) => { const t = setTimeout(k, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); k(); })); });
+// Dibuja los primeros cuadros detrás de la pantalla de carga: ahí se sube todo a la tarjeta gráfica
+async function prime() { for (let i = 0; i < 2; i++) { parked.next = crowd.next = 0; view.update(snap(), car, map, 0); camera(snap(), .016, car); crowd.update(.016, world, [], 0); parked.update(.016, world.camera, world.track?.cull); tanques.update(.016, world.camera, null, null); world.render(view.group.position); await painted(); } last = performance.now(); acc = 0; }
 async function travel(T, spot, end = null) {
   if (trip.busy) return; trip.busy = true; trip.ask = null; $('trip').hidden = true; bank(score.finish('fin')); duel.quit(); duel.clear(); way.set(null); for (const d of document.querySelectorAll('dialog[open]')) d.close(); stopReplay(); input.clear();
   const old = track, keep = items ? [...items.on] : [], me = net.players[0]?.name ?? cleanName(store.get('name', '')); map0 = map; show('load'); $('loadBar').style.width = '4%'; $('loadText').textContent = T.link ? `Saliendo por ${/^(Puente|Alto)/.test(T.name) ? 'el' : 'la'} ${T.name}` : `Llegando a ${T.name}`; let got = 0; const all = SIZE[T.id];
   try {
-    track = T; mark(); const m = await world.setTrack(T, (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; }); net.leave(); rivals.clear(); ground(m); car.map = map; for (const [k, v] of keep) items.on.set(k, v); prog = new Progress(map, 3); place(spot(map)); await world.compile();
+    await painted(); track = T; mark(); const m = await world.setTrack(T, (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; }); net.leave(); rivals.clear(); ground(m); car.map = map; for (const [k, v] of keep) items.on.set(k, v); prog = new Progress(map, 3); place(spot(map)); await painted(); await world.compile(); await prime();
     trip.from = end; trip.moved = false; net.enter({ name: me, car: CARS[carIdx].id }, T.id); hud.reset(); show('play'); $('hint').textContent = T.link ? `Sigue la carretera hasta ${CITIES.find((c) => c.id === map.portals[1 - end].to).name}. Vale derrapar todo el camino.` : `Bienvenido a ${T.name}. Abre el mapa para ver sus lugares.`; hintT = 7;
-    if (T.link) { const g = map.portals[1 - end], C2 = CITIES.find((c) => c.id === g.to); way.set({ n: C2.name, x: g.x, z: g.z, y: g.y, link: 1 }); setTimeout(() => { if (track === T) world.load(C2, undefined, true).catch(() => {}); }, 6000); } else { news(`Llegaste a ${T.name}`, 'hot'); sound.chime([0, 4, 7, 12]); }
+    if (T.link) { const g = map.portals[1 - end], C2 = CITIES.find((c) => c.id === g.to); way.set({ n: C2.name, x: g.x, z: g.z, y: g.y, link: 1 }); setTimeout(() => { if (track === T) world.warm(C2, C2.amb ? store.get('amb-' + C2.id, C2.amb) : amb).catch((e) => console.warn('preparar', e)); }, 2500); } else { news(`Llegaste a ${T.name}`, 'hot'); sound.chime([0, 4, 7, 12]); }
   } catch (e) { console.error(e); track = old; mark(); world.setTrack(old).then((m) => { ground(m); car.map = map; place(map.nearest(car.x, car.z)); show('play'); news('No se pudo cargar el viaje. Revisa la conexión.', 'bad'); }).catch(() => { $('loadText').textContent = 'No se pudo cargar. Recarga la página.'; }); }
   trip.busy = false;
 }
