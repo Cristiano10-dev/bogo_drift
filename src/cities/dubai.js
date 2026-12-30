@@ -4,7 +4,9 @@ import { builder, FLOOR } from '../plan.js';
 import { makeVias } from '../vias.js';
 
 const lim = { x0: -480, x1: 450, z0: -470, z1: 470 }, EDGE = 450 * 1.6 + .2, DX = EDGE - 381;
-const hill = makeHill({ edge: EDGE, half: 8.4, y: climb(140), pads: [{ x: 818 + DX, z: 348, r: 34 }], natural: slope(EDGE, [[1020 + DX, 60, 190, 200, 240], [620 + DX, -260, 150, 150, 90]], 136, 210), raw: moved([[352, -60], [384, -60], [425, -60], [470, -76], [497, -120], [500, -185], [505, -245], [535, -280], [566, -250], [566, -185], [562, -115], [565, -48], [596, -14], [627, -46], [628, -112], [627, -180], [630, -248], [661, -282], [692, -250], [692, -182], [690, -112], [690, -42], [692, 28], [723, 62], [754, 30], [756, -32], [758, -95], [774, -152], [800, -192]], DX, 132, -1) });
+// Espiral: la vía envuelve el cerro dos vueltas y media hasta la cima
+const ESPIRAL = [[352, 192], [384, 192], [402, 190], ...Array.from({ length: 47 }, (_, i) => { const t = i / 46, a = Math.PI - .02 + t * 2.62 * Math.PI * 2, r = 196 - 160 * t; return [628 + Math.cos(a) * r, 150 + Math.sin(a) * r]; })];
+const hill = makeHill({ edge: EDGE, half: 9.5, y: climb(142), pads: [{ x: ESPIRAL.at(-1)[0] + DX, z: ESPIRAL.at(-1)[1], r: 34 }], natural: slope(EDGE, [[1020 + DX, 60, 190, 200, 240], [620 + DX, -260, 150, 150, 90]], 136, 210), raw: moved(ESPIRAL, DX) });
 const C = [-164, -94], oreja = (h) => [[7, -16], [10, -34], [24, -50], [44, -50], [56, -36], [52, -18], [36, -7], [16, -4]].map(([x, z]) => [C[0] + x * h, C[1] + z * h]);
 const vias = makeVias({
   rings: [{ n: 'Boulevard de la Torre', x: -12, z: 0, r: 44, w: 14 }, { n: 'Glorieta del Reloj', x: 112, z: 92, r: 30, w: 15 }, { n: 'Glorieta de Meydan', x: 228, z: 318, r: 35, w: 17 }, { n: 'Glorieta de la Marina', x: -384, z: -322, r: 27, w: 14 }],

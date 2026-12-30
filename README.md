@@ -15,6 +15,17 @@ npm run dev
 
 En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanque.js`). Atiende el avatar del creador (`src/avatar.js`), que camina hasta el auto con la manguera. Al detenerse en un puesto regalan turbo y drift x2, y desde ahí se puede apoyar el juego en [Ko-fi](https://ko-fi.com/bogodrift). Apoyar no da ventajas. El mismo enlace está en los menús y en los resultados de Historia y Carrera.
 
+## Subidas a los miradores
+
+Cada ciudad tiene un recorrido y una ambientación propios. El trazado está en `src/cities/*.js` (`hill`) y lo que se ve a la orilla, en `tools/veras.mjs`:
+
+- **La Calera (Bogo)**: horquillas entre frailejones, vacas y puestos de arepas.
+- **Las Palmas (Medellín)**: curvas entre cultivos de flores, silletas y chivas.
+- **Cristo Rey (Cali)**: zigzag que se cierra hacia la cima, con caña, salsa y pasacalles.
+- **Hakone (Tokio)**: paso de montaña con túneles de torii, cerezos y bambú.
+- **Mulholland (Los Ángeles)**: curvas largas con palmeras, vallas de cine y casas con piscina.
+- **Jebel Jais (Dubái)**: espiral que envuelve el cerro, con caravanas y arcos dorados.
+
 ## Dona y sal en el juego
 
 Quien apoya en Ko-fi puede quedarse a vivir en una ciudad con su nombre encima. En el menú, «Dona y sal en el juego» arma el personaje y copia un código como `BOGO-cali-3-5-1-Ana`, que se pega en el mensaje de la donación. Para publicarlo, revisa el nombre y agrega el código en `public/donantes.txt`, una línea por persona. La lógica está en `src/donantes.js`.
