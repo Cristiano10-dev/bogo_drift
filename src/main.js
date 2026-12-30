@@ -416,19 +416,21 @@ const rivals = {
   slot(r) {
     const id = r.car?.spec?.id ?? r.car; let e = this.views.get(r.id); if (e?.car === id) return e; e?.drop();
     const tag = document.createElement('div'), pts = document.createElement('small'); tag.append(r.name, pts); tag.style.setProperty('--c', colorOf(r.id)); tag.hidden = true; $('tags').append(tag);
-    e = { car: id, view: null, tag, pts, wheel: 0, gone: false, drop() { this.gone = true; if (this.view) world.scene.remove(this.view.group); tag.remove(); } }; this.views.set(r.id, e);
-    world.newCar(id).then((v) => { if (e.gone) return; v.group.visible = false; e.view = v; world.scene.add(v.group); }).catch((x) => console.error(x));
+    e = { car: id, view: null, tag, pts, wheel: 0, gone: false, drop() { this.gone = true; if (this.view) world.others.remove(this.view.group); tag.remove(); } }; this.views.set(r.id, e);
+    // Modelo completo sólo en carreras de pocos autos y en calidad Alta; en la ciudad y en equipos modestos, el liviano
+    (net.city || quality < 2 ? world.newLite(id) : world.newCar(id)).then((v) => { if (e.gone) return; v.group.visible = false; e.view = v; world.others.add(v.group); }).catch((x) => console.error(x));
     return e;
   },
   update(now, dt, rep) {
     for (const [id, e] of this.views) if (!net.remotes.has(id) && !bots.some((b) => b.id === id)) { e.drop(); this.views.delete(id); }
     for (const b of bots) b.sample = () => ({ ...b.car, ...lerp(b.old, b.car, clamp(acc / STEP, 0, 1)), brake: b.car.reverse ? 0 : b.car.brake });
+    const crew = Math.max(1, (this.close ?? 0) / 3); this.close = 0; // con muchos derrapando juntos se reparte el humo
     for (const r of [...net.remotes.values(), ...bots]) {
-      const e = this.slot(r), s = rep ? rep.others[r.id] && { ...rep.others[r.id] } : r.sample(now); if (s && mode.laps && !r.finish && net.active) { r.prog ??= new Progress(map, laps()); if (!r.seen) { r.prog.reset(s.x, s.z); } r.seen = r.prog; r.prog.update(s.x, s.z); } if (s && r.body && Math.hypot(s.x - r.body.x, s.z - r.body.z) > 8) r.touch = {}; r.body = s && net.active ? { x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vz: s.vz } : null; r.pos = screen === 'play' ? s : null; if (!e.view) continue; e.view.group.visible = !!r.pos; if (!r.pos) continue;
+      const e = this.slot(r), s = rep ? rep.others[r.id] && { ...rep.others[r.id] } : r.sample(now); if (s && mode.laps && !r.finish && net.active) { r.prog ??= new Progress(map, laps()); if (!r.seen) { r.prog.reset(s.x, s.z); } r.seen = r.prog; r.prog.update(s.x, s.z); } if (s && r.body && Math.hypot(s.x - r.body.x, s.z - r.body.z) > 8) r.touch = {}; r.body = s && net.active ? { x: s.x, y: s.y, z: s.z, yaw: s.yaw, vx: s.vx, vz: s.vz } : null; r.pos = screen === 'play' ? s : null; if (!e.view) continue; const D = r.pos ? Math.hypot(s.x - world.camera.position.x, s.z - world.camera.position.z) : 1e9, near = D < (e.view.group.visible ? 270 : 250); e.view.group.visible = near; if (!near) continue; { const c = quality > 0 && D < 34; if (e.shade !== c) { e.shade = c; e.view.group.traverse((m) => { if (m.isMesh && m !== e.view.blob) m.castShadow = c; }); } }
       const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), vf = s.vx * sy + s.vz * cy, k = Math.min(1, dt * 8);
       e.ax = (e.ax ?? 0) + (((vf - (e.vf ?? vf)) / Math.max(dt, .004)) - (e.ax ?? 0)) * k; e.vf = vf; const yr = Math.atan2(Math.sin(s.yaw - (e.yaw ?? s.yaw)), Math.cos(s.yaw - (e.yaw ?? s.yaw))) / Math.max(dt, .004); e.yaw = s.yaw; e.ay = (e.ay ?? 0) + (clamp(yr * vf, -12, 12) - (e.ay ?? 0)) * k;
       e.wheel += (s.hand > .6 ? 0 : (vf + s.spin * 12) / .31) * dt; Object.assign(s, { y: map.deep ? s.y : map.height(s.x, s.z), air: map.deep && s.y - map.height(s.x, s.z, s.y) > .4, speed: Math.hypot(s.vx, s.vz), wheelAng: e.wheel, slipF: 0, ax: e.ax, ay: e.ay, reverse: false });
-      e.view.update(s, s, map, dt); fx.emit(dt, s, e.view, map, tint, dust);
+      e.view.update(s, s, map, dt); if (D < 75) { this.close++; fx.emit(dt / crew, s, e.view, map, tint, dust); } else e.view.fx.last.fill(null);
     }
   },
   tags() {
@@ -613,7 +615,7 @@ function frame(now) {
   if (live) fx.emit(rt, E, view, map, tint, dust);
   rivals.update(now, Math.min(rt, .033), shot);
   if (live && !shot && map.deep && mode.id === 'free') { const o = {}; for (const r of net.remotes.values()) if (r.pos) { const { x, y, z, yaw, vx, vz, steer, slide, spin, hand, brake, offroad } = r.pos; o[r.id] = { x, y, z, yaw, vx, vz, steer, slide, spin, hand, brake, offroad }; } const { vx, vz, beta, speed, vf, steer, wheelAng, slide, spin, hand, brake, slipF, ax, ay, offroad, rpm, throttle, gear, air, reverse } = car; replay.record(dt, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx, vz, beta, speed, vf, steer, wheelAng, slide, spin, hand, brake, slipF, ax, ay, offroad, rpm, throttle, gear, air, reverse }, o); }
-  if (fan.on && screen !== 'menu') fanOpen(false); if (fan.on) { fanStage(dt, p); sound.crowd(0); } else if (map.deep) { joyT = Math.max(0, joyT - dt); const joy = joyT > 0 ? 1 : score.active ? Math.min(.85, score.points / 5000) : 0, near = crowd.update(dt, world, [E, ...[...net.remotes.values()].map((r) => r.pos).filter(Boolean)], joy); sound.crowd(live ? Math.min(1, near / 60) * (.12 + joy) : 0); } else sound.crowd(0);
+  if (fan.on && screen !== 'menu') fanOpen(false); if (fan.on) { fanStage(dt, p); sound.crowd(0); } else if (map.deep) { joyT = Math.max(0, joyT - dt); const joy = joyT > 0 ? 1 : score.active ? Math.min(.85, score.points / 5000) : 0, near = crowd.update(dt, world, [E, ...[...net.remotes.values()].map((r) => r.pos).filter((q) => q && Math.hypot(q.x - E.x, q.z - E.z) < 90)], joy); sound.crowd(live ? Math.min(1, near / 60) * (.12 + joy) : 0); } else sound.crowd(0);
   if (shot?.done) stopReplay();
   if (live || screen === 'play' && net.active) { fx.update(rt, world.renderer.domElement.height); hud.update(dt); world.adapt(ms); }
   pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (scenes.on) scenes.frame(dt); else if (!paused || net.active) camera(Q, dt, E);

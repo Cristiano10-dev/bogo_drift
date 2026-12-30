@@ -26,18 +26,27 @@ export class Remote {
     const last = this.buf.at(-1); if (last && s.seq <= last.seq) return;
     if (last && s.t < last.t) this.buf = [];
     this.off = Math.min(this.off + 0.2, now - s.t); // desfase de reloj + latencia mínima
+    // Cuánto conviene retrasarlo: lo que tardan los paquetes más el espacio entre ellos. Sube rápido y baja despacio
+    const base = this.slow ? DELAY_SLOW : DELAY, need = Math.min(480, now - s.t - this.off + (last ? Math.min(200, s.t - last.t) : 0) + 25), L = this.lag ?? base; this.lag = Math.max(base, need > L ? L + (need - L) * .5 : L - 1.5);
     this.buf.push(s); if (this.buf.length > 30) this.buf.shift(); this.live = s.live; this.total = s.total; this.fin = s.fin;
+  }
+  // Cuando faltaron paquetes se adivinó la posición: al llegar los buenos se corrige de a poco y no de un salto
+  #ease(o, now, guess) {
+    const L = this.shown, dt = L ? Math.min(.1, (now - L.t) / 1000) : 0; if (L && dt > 0) { if (L.guess) { const x = L.x + o.vx * dt - o.x, z = L.z + o.vz * dt - o.z; this.ex = Math.hypot(x, z) < 9 ? { x, z } : null; } if (this.ex) { const k = Math.exp(-dt * 7); this.ex.x *= k; this.ex.z *= k; if (Math.hypot(this.ex.x, this.ex.z) < .01) this.ex = null; } }
+    if (this.ex) { o.x += this.ex.x; o.z += this.ex.z; } this.shown = { x: o.x, z: o.z, t: now, guess };
   }
   sample(now) {
     const B = this.buf; if (!B.length) return null;
-    const t = now - this.off - (this.slow ? DELAY_SLOW : DELAY); while (B.length > 2 && B[1].t <= t) B.shift();
+    this.see = (this.see ?? this.lag) + Math.max(-1.2, Math.min(1.2, this.lag - (this.see ?? this.lag))); // sin saltos en el tiempo
+    const t = now - this.off - this.see; while (B.length > 2 && B[1].t <= t) B.shift();
     const a = B[0], b = B[1] ?? a, out = { ...b };
     if (b !== a && t <= b.t) {
-      if (Math.hypot(b.x - a.x, b.z - a.z) > 25) return out; // reaparición: salto directo
+      if (Math.hypot(b.x - a.x, b.z - a.z) > 25) { this.shown = this.ex = null; return out; } // reaparición: salto directo
       const k = Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t)));
       for (const q of ['x', 'y', 'z', 'vx', 'vz', 'steer', 'slide', 'spin', 'hand', 'brake']) out[q] = a[q] + (b[q] - a[q]) * k;
       out.yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * k;
-    } else { const e = Math.min(0.25, Math.max(0, (t - b.t) / 1000)); out.x += b.vx * e; out.z += b.vz * e; }
+      this.#ease(out, now, false);
+    } else { const e = Math.min(0.4, Math.max(0, (t - b.t) / 1000)); out.x += b.vx * e; out.z += b.vz * e; this.#ease(out, now, true); }
     return out;
   }
 }
@@ -98,7 +107,7 @@ export class Net {
     Object.assign(this, { code: 'BOGO', city: true, plaza: PLAZA, me: id, mode: 'free', players: [{ id, name: cleanName(name), car }], beat: 0, tick: 0, said: 0 }); this.on.room();
     const here = () => this.city && this.me === id, dial = async (u) => {
       for (let wait = 3000; here(); wait = Math.min(30000, wait * 1.6)) {
-        try { let end; const cut = new Promise((k) => { end = k; }), r = await relay(u, [PLAZA, `${TABLE}/+`], { topic: PLAZA, msg: { i: id, bye: 1 } }, (m) => here() && this.#heard(m), () => end()); if (!here()) return r.close(); this.hubs.push(r); this.#hello(); this.sign(); this.on.room(); wait = 3000; await cut; if (!here()) return; this.hubs = this.hubs.filter((h) => h !== r); this.on.room(); } catch { /* sin este relevo */ }
+        try { let end; const cut = new Promise((k) => { end = k; }), r = await relay(u, [PLAZA, `${TABLE}/+`], { topic: PLAZA, msg: { i: id, bye: 1 } }, (m) => here() && this.#heard(m), () => end(), (x) => this.#again(x)); if (!here()) return r.close(); this.hubs.push(r); this.#hello(); this.sign(); this.on.room(); wait = 3000; await cut; if (!here()) return; this.hubs = this.hubs.filter((h) => h !== r); this.on.room(); } catch { /* sin este relevo */ }
         await new Promise((k) => setTimeout(k, wait * (.7 + Math.random() * .6)));
       }
     };
@@ -110,6 +119,8 @@ export class Net {
   // Trae la tabla sin entrar a la ciudad
   async peek() { await Promise.all(RELAYS.map(async (u) => { try { const r = await relay(u, `${TABLE}/+`, { topic: `${TABLE}-x`, msg: 0 }, (m) => m?.row && this.on.rows([m.row]), () => {}); await new Promise((k) => setTimeout(k, 2500)); r.close(); } catch { /* sin este relevo */ } })); }
   #hello() { const p = this.players[0], r = this.on.row(); this.said = performance.now(); this.#cast({ n: p.name, c: p.car, r: [r[0], r[2], r[3]] }); }
+  // El mismo estado llega por cada relevo: sólo sirve el primero
+  #again(x) { const q = /^\{"i":"(c[0-9a-f]{16})","s":\[(\d+)/.exec(x); if (!q) return false; const r = this.remotes.get(q[1]); if (!r || +q[2] > (r.buf.at(-1)?.seq ?? -1)) return false; r.seen = performance.now(); return true; }
   #heard(m) {
     if (m?.row) { this.on.rows([m.row]); return; }
     const id = m?.i; if (typeof id !== 'string' || !okId(id) || id === this.me) return; const p = this.players.find((q) => q.id === id), now = performance.now();
@@ -125,8 +136,8 @@ export class Net {
   tell(to, k) { if (this.city) this.#cast({ to, k }); }
   shout(w) { if (this.city) this.#cast({ w }); }
   #left(id) { this.on.left(id); this.players = this.players.filter((q) => q.id !== id); this.#remotes(); this.on.room(); }
-  #street(car, live, total) { // 10 estados por segundo, presencia cada 2,5 s y limpieza de quien se fue sin avisar
-    const now = performance.now(); if (this.tick++ & 1) return; this.#cast({ s: pack(++this.seq, now, car, live, total) }); if (now - this.said > 2500) this.#hello();
+  #street(car, live, total) { // 10 estados por segundo (menos si hay mucha gente), presencia cada 2,5 s y limpieza de quien se fue sin avisar
+    const now = performance.now(); if (this.tick++ % (this.players.length > 8 ? 3 : 2)) return; this.#cast({ s: pack(++this.seq, now, car, live, total) }); if (now - this.said > 2500) this.#hello();
     for (const r of [...this.remotes.values()]) if (now - (r.seen ?? now) > 8000) this.#left(r.id);
   }
 

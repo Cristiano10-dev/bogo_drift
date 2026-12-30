@@ -97,3 +97,12 @@ test('contra una pared o dentro de un túnel, el auto y la cámara no saltan al 
     }
   }
 });
+
+test('red con cortes: el rival no salta y el retraso se adapta', () => {
+  const r = new Remote({ id: 'a', name: 'a', car: 'ae86' }); r.slow = true; const V = 20, q = []; let seed = 5; const R = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 200; k++) { if (k > 60 && k < 64) continue; q.push([1000 + k * 100 + 60 + R() * R() * 180, k]); } q.sort((a, b) => a[0] - b[0]);
+  let prev = null, worst = 0; for (let now = 1300; now < 20500; now += 16.7) { while (q.length && q[0][0] <= now) { const [, k] = q.shift(); r.push(unpack(pack(k + 1, k * 100, { x: k * V * .1, y: 0, z: 0, yaw: 0, vx: V, vz: 0, steer: 0, slide: 0, spin: 0, hand: 0, brake: 0, offroad: 0 }, 0, 0)), now); } const s = r.sample(now); if (!s) continue; if (prev !== null) worst = Math.max(worst, Math.abs(s.x - prev - V * .0167)); prev = s.x; }
+  assert.ok(worst < .45, `salto de ${worst.toFixed(2)} m en un cuadro`); assert.ok(r.lag >= 220 && r.lag <= 480, `${r.lag}`);
+});
+
+test('todo auto tiene su versión liviana para los rivales', async () => { const { statSync } = await import('node:fs'); for (const c of CARS) { const n = statSync(new URL(`../public/lite/${c.id}.glb`, import.meta.url)).size; assert.ok(n > 4e4 && n < 3e5, `${c.id} ${n}`); } });

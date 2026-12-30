@@ -63,7 +63,7 @@ export class World {
     this.hemi = new THREE.HemisphereLight('#fff', '#888', 1);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 48, 24), skyMat());
     this.head = new THREE.SpotLight('#ffeccb', 2600, 110, .55, .75, 1.4); this.head.position.set(0, .8, 1.6); this.head.target.position.set(0, -.6, 16); this.head.visible = false;
-    this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
+    this.others = new THREE.Group(); this.scene.add(this.others); this.scene.add(this.sun, this.sun.target, this.hemi, this.sky);
     this.tracks = new Map(); this.protos = new Map(); this.cars = new Map(); this.scale = 1; this.slow = 0; this.fast = 0;
     // Faroles cercanos: iluminan de verdad el auto y la calle
     this.lamps = Array.from({ length: [0, 3, 5][quality] }, () => { const l = new THREE.PointLight('#ffc887', 0, 30, 1.7); l.visible = false; this.scene.add(l); return l; }); this.lampT = 0;
@@ -147,6 +147,10 @@ export class World {
     if (!this.protos.has(id)) this.protos.set(id, fetchBytes(`${BASE}models/${id}.glb`, onBytes).then(parse).then((g) => { finish(g, this.quality > 0); return g; }));
     try { return new CarView((await this.protos.get(id)).clone(true)); } catch (e) { this.protos.delete(id); throw e; }
   }
+  // Rival en línea: modelo liviano (public/lite) con dos materiales compartidos por todos. Se preparan de a uno para no trabar
+  newLite(id) { return this.line = (this.line ?? Promise.resolve()).catch(() => {}).then(async () => {
+    this.lites ??= new Map(); if (!this.lites.has(id)) { const g = await parse(await fetchBytes(`${BASE}lite/${id}.glb`)); this.liteM ??= liteMats(); g.traverse((m) => { if (m.isMesh) m.material = this.liteM[m.material.name] ?? this.liteM.lite; }); this.lites.set(id, g); }
+    const v = new CarView(this.lites.get(id).clone(true)); v.lite = true; if (!this.liteOk) { this.liteOk = true; const r = this.renderer; if (this.post) r.setRenderTarget(this.post.main); const p = r.compileAsync(v.group, this.camera, this.scene); r.setRenderTarget(null); await p; } await new Promise((k) => setTimeout(k, 60)); return v; }); }
   async setCar(id, onBytes) {
     if (!this.cars.has(id)) this.cars.set(id, this.newCar(id, onBytes));
     this.want = id;
@@ -178,7 +182,7 @@ export class World {
   // Reflejos del entorno real en la carrocería: una cara del cubo por cuadro, y al completar las seis se actualiza
   #reflect(at) {
     const r = this.renderer; if (this.face < 0) { if (this.at.distanceTo(at) < 7) return; this.at.copy(at); this.probe.position.set(at.x, at.y + 1.3, at.z); this.probe.coordinateSystem = r.coordinateSystem; this.probe.updateCoordinateSystem(); this.probe.updateMatrixWorld(true); this.face = 0; }
-    if (this.face < 6) { const v = this.car?.group.visible, c = this.probe.children[this.face], a = r.shadowMap.autoUpdate, S = this.sky.position.clone(); if (this.car) this.car.group.visible = false; this.sky.position.copy(this.probe.position); r.shadowMap.autoUpdate = false; this.cube.texture.generateMipmaps = false; const H = this.sky.material.uniforms; H.useHdr.value = H.hdr.value ? 1 : 0; r.setRenderTarget(this.cube, this.face); this.track?.cull ? this.track.cull.all(() => r.render(this.scene, c)) : r.render(this.scene, c); H.useHdr.value = 0; r.setRenderTarget(null); r.shadowMap.autoUpdate = a; this.sky.position.copy(S); if (this.car) this.car.group.visible = v; this.face++; return; }
+    if (this.face < 6) { const v = this.car?.group.visible, c = this.probe.children[this.face], a = r.shadowMap.autoUpdate, S = this.sky.position.clone(); if (this.car) this.car.group.visible = false; this.others.visible = false; this.sky.position.copy(this.probe.position); r.shadowMap.autoUpdate = false; this.cube.texture.generateMipmaps = false; const H = this.sky.material.uniforms; H.useHdr.value = H.hdr.value ? 1 : 0; r.setRenderTarget(this.cube, this.face); this.track?.cull ? this.track.cull.all(() => r.render(this.scene, c)) : r.render(this.scene, c); H.useHdr.value = 0; r.setRenderTarget(null); r.shadowMap.autoUpdate = a; this.sky.position.copy(S); this.others.visible = true; if (this.car) this.car.group.visible = v; this.face++; return; }
     this.face = -1; const old = this.live; this.live = this.pm.fromCubemap(this.cube.texture); CarView.env = this.live.texture; CarView.level = LOOKS[this.ambience].car; this.old?.dispose(); this.old = old;
   }
 }
@@ -228,6 +232,7 @@ class CarView {
   }
 }
 
+const liteMats = () => { const lite = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .38, roughness: 1, envMapIntensity: 1.15 }); lite.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(vColor.a,.12,1.);'); }; lite.customProgramCacheKey = () => 'lite'; return { lite, vidrio: new THREE.MeshStandardMaterial({ color: '#0b1013', metalness: 0, roughness: .05, envMapIntensity: 1.6 }) }; };
 const blobGeo = new THREE.PlaneGeometry(2.25, 4.9).rotateX(-Math.PI / 2); let blobTex;
 function blob() { if (blobTex) return blobTex; const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d'), d = x.createImageData(64, 128), s = (a, b, v) => { v = Math.min(1, Math.max(0, (v - a) / (b - a))); return v * v * (3 - 2 * v); }; for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) d.data[(j * 64 + i) * 4 + 3] = 255 * s(1, .52, Math.abs(i - 31.5) / 32) * s(1, .7, Math.abs(j - 63.5) / 64); x.putImageData(d, 0, 0); return blobTex = new THREE.CanvasTexture(c); }
 let glowTex;

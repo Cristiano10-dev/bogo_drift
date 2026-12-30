@@ -15,6 +15,10 @@ npm run dev
 
 En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanque.js`). Atiende el avatar del creador (`src/avatar.js`), que camina hasta el auto con la manguera. Al detenerse en un puesto regalan turbo y drift x2, y desde ahí se puede apoyar el juego en [Ko-fi](https://ko-fi.com/bogodrift). Apoyar no da ventajas. El mismo enlace está en los menús y en los resultados de Historia y Carrera.
 
+## Rendimiento con varios jugadores
+
+En la ciudad, los demás pilotos usan un modelo liviano (`public/lite`, unos 11.000 triángulos y 6 dibujos, frente a 85.000 y 46 del completo). Se generan con `node tools/make-lite.mjs [id …]`: hazlo cada vez que agregues o cambies un auto. Los estados repetidos por varios relevos se descartan sin interpretarlos y el retraso de cada rival se adapta a su conexión (`src/net.js`).
+
 ## Subidas a los miradores
 
 Cada ciudad tiene un recorrido y una ambientación propios. El trazado está en `src/cities/*.js` (`hill`) y lo que se ve a la orilla, en `tools/veras.mjs`:
