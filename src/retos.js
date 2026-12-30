@@ -30,10 +30,12 @@ export const METAS = {
   viaje: { v: [1, 1, 1], suma: 1, t: () => 'Llega a otra ciudad por carretera' },
   tanque: { v: [1, 1, 1], suma: 1, t: () => 'Tanquea en Tinto y Tanque' },
   objetos: { v: [5, 7, 10], suma: 1, t: (v) => `Recoge ${v} objetos en la ciudad` },
+  zona: { v: [2, 3, 4], suma: 1, t: (v) => `Completa ${v} zonas de drift con al menos una estrella` },
   kmh: { v: [130, 145, 160], t: (v) => `Pasa de ${v} km/h`, u: 'km/h' },
 };
 const GRUPOS = [['puntos', 'drift'], ['largo', 'limpios', 'lados'], ['km', 'mirador', 'lugares', 'viaje', 'tanque', 'objetos', 'kmh']];
-export function metas(i, k) { const r = azar(i * 104729 + 7); return GRUPOS.map((G) => { const id = G[Math.floor(r() * G.length)], v = METAS[id].v[k]; return { id, v, t: METAS[id].t(v) }; }); }
+const CON_ZONAS = 62454; // turno desde el que se sortean metas de zonas (31 de diciembre de 2026): el reto que ya estaba en curso no cambia
+export function metas(i, k) { const r = azar(i * 104729 + 7); return GRUPOS.map((G, j) => { if (j === 2 && i >= CON_ZONAS) G = [...G, 'zona', 'zona']; const id = G[Math.floor(r() * G.length)], v = METAS[id].v[k]; return { id, v, t: METAS[id].t(v) }; }); }
 
 // Un legendario repetido sube de nivel: más potencia, velocidad y agarre
 export const mejora = (spec, lv = 1) => lv < 2 ? spec : { ...spec, power: spec.power * (1 + .025 * (lv - 1)), top: spec.top * (1 + .025 * (lv - 1)), grip: spec.grip * (1 + .012 * (lv - 1)), lv };

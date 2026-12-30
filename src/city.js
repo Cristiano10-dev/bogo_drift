@@ -11,6 +11,7 @@ import dubai from './cities/dubai.js';
 import { LINKS } from './cities/links.js';
 import { stations, blocks } from './estaciones.js';
 import { vallas, postes } from './vallas.js';
+import { zonas, palos } from './zonas.js';
 export { K, FLOOR, sd };
 
 // Ningún árbol en la calzada: se quita con su tronco, que también choca. Medidas del plano; el margen, en metros
@@ -29,6 +30,7 @@ export class CityMap {
       const e = [[H[0], hill.pads[0], 1], [H.at(-1), hill.pads[1], -1]]; this.portals = e.map(([p, q], i) => ({ to: D.ends[i], x: q.x, z: q.z, y: q.y, end: i, arrive: 1 })); this.starts = e.map(([, , s], i) => { const p = H[i ? H.length - 9 : 8]; return { x: p.x, z: p.z, y: p.y, yaw: p.yaw + (s < 0 ? Math.PI : 0) }; }); this.spawns = this.starts; this.places = this.goals = [];
     }
     for (const v of vallas(id)) this.solids.push(...postes(v));
+    this.zonas = zonas(this); this.solids.push(...palos(this.zonas)); for (const z of this.zonas) this.places.push({ n: `Zona ${z.n}`, x: z.P[1].x, z: z.P[1].z, y: z.P[1].y, zona: 1 });
     this.stations = stations(id); for (const s of this.stations) { this.solids.push(...blocks(s)); this.places.push({ n: s.n, x: s.x + Math.sin(s.yaw) * 6.1, z: s.z + Math.cos(s.yaw) * 6.1, y: 0, gas: 1 }); }
     const xs = H.map((p) => p.x), zs = H.map((p) => p.z); const Q = this.lim; this.box = { x0: Math.min(...xs, Q ? Q.x0 - 27 : 1e9) - (D.link ? 90 : 0), x1: Math.max(...xs) + 90, z0: Math.min(...zs, Q ? Q.z0 - 27 : 1e9) - 60, z1: Math.max(...zs, Q ? Q.z1 - 30 : -1e9) + 60 };
     this.cells = new Map(); this.dcells = new Map();

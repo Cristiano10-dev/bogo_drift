@@ -48,6 +48,10 @@ Cada ciudad tiene un recorrido y una ambientación propios. El trazado está en 
 
 Hay tres turnos según el reloj de cada equipo: mañana (5 a. m.), tarde (12 m.) y noche (6 p. m.). Cada uno tiene tres metas y sortea uno de los 12 autos con `leg` en `src/data.js`; el sorteo sale del número del turno, así que es el mismo para todos. Repetir un auto lo mejora hasta nivel III. Los puntos, metas y duelos dan experiencia: el nivel abre humos, neones y títulos. Las reglas están en `src/retos.js` y el neón en `src/neon.js`. El progreso se guarda sólo en el navegador.
 
+## Zonas de drift
+
+Cinco por ciudad: cuatro calles y la subida al mirador. Se cruzan de punta a punta; los objetos x2 y x3 no cuentan y un choque pierde el drift en curso. Los tramos están en `AT` de `src/zonas.js` (las marcas van en ese orden: agregar siempre al final) y el dibujo en `src/pintazonas.js`. Las tablas viajan como el ranking: cada piloto deja su fila en los relevos públicos y se combinan quedándose con la mayor, así que no son a prueba de trampas.
+
 ## Dona y sal en el juego
 
 Quien apoya en Ko-fi puede quedarse a vivir en una ciudad con su nombre encima. En el menú, «Dona y sal en el juego» arma el personaje y copia un código como `BOGO-cali-3-5-1-Ana`, que se pega en el mensaje de la donación. Para publicarlo, revisa el nombre y agrega el código en `public/donantes.txt`, una línea por persona. La lógica está en `src/donantes.js`.
