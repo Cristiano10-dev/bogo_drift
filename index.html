@@ -34,7 +34,7 @@
     <div class="auto"><p class="lab">Auto</p><button id="autoBtn" class="fila" aria-label="Elegir auto"></button></div>
     <div class="pista"><p class="lab" id="trackLab">Lugar</p><button id="trackBtn" class="fila" aria-label="Elegir pista"></button></div>
     <fieldset id="modes"><legend>Modo</legend></fieldset>
-    <div class="opts"><button class="setup" id="setupBtn"><span>Ayuda de drift</span><b id="assistName"></b></button><button class="setup"><span>Ambiente</span><b id="ambName"></b></button></div>
+    <div class="opts"><button class="setup" id="manejoBtn"><span>Manejo</span><b id="manejoName"></b></button><button class="setup" id="setupBtn"><span>Ayuda de drift</span><b id="assistName"></b></button><button class="setup"><span>Ambiente</span><b id="ambName"></b></button></div>
     <div id="room" hidden><p><span>Sala</span><b id="roomCode"></b><button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
     <label class="who">Tu nombre<input id="cName" maxlength="14" autocomplete="nickname" placeholder="Piloto"></label>
     <div class="gos"><button id="go">Salir a pista</button><button id="online">Sala privada</button></div>
@@ -73,6 +73,7 @@
   <p id="hint"></p>
 </div>
 
+<button id="timon" aria-label="Centrar el timón" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="5"/><path d="M6 23h12M30 23h12M24 30v12" stroke="currentColor" stroke-width="5"/><circle cx="24" cy="24" r="6.500" fill="currentColor"/><path d="M20 5h8" stroke="#ff5a2a" stroke-width="5"/></svg></button>
 <div id="touch">
   <div class="tl"><button data-k="left" aria-label="Izquierda"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M37 40V30C37 21 31 16 22 16H13" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/><path d="M22 4 9 16l13 12Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button><button data-k="right" aria-label="Derecha"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M37 40V30C37 21 31 16 22 16H13" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/><path d="M22 4 9 16l13 12Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg></button></div>
   <div class="tr"><button data-k="hand" aria-label="Freno de mano"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 41h24" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><path d="M8 25a21 21 0 0 1 10-14" fill="none" stroke="#ffc21a" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="1 7"/><path d="m16 38 9-13" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><path d="m25 25 11-15" stroke="currentColor" stroke-width="11" stroke-linecap="round"/><path d="m38.500 6.500.7-1" stroke="#ffc21a" stroke-width="7" stroke-linecap="round"/></svg><b>Mano</b></button><button data-k="brake" aria-label="Freno"><i></i><b>Freno</b></button><button data-k="gas" aria-label="Acelerar"><i></i><b>Gas</b></button></div>
@@ -104,7 +105,7 @@
 <dialog id="buyBox"><h2 id="buyName"></h2><img id="buyImg" alt="" width="300" height="150"><dl id="buyStats"></dl><p id="buyNote" role="status"></p><div class="row"><button class="main" id="buyGo"></button><button id="buyNo">Volver</button></div></dialog>
 <dialog id="storyBox" class="wide"><div class="top"><h2>Historia</h2><button class="close">Cerrar</button></div><p id="storyNote"></p><div id="chapters"></div><h3 id="escH">Volver a ver</h3><div id="escenas"></div><div class="row"><button id="storyReset">Empezar de cero</button></div></dialog>
 <dialog id="trackBox" class="wide"><div class="top"><h2>Elige la pista</h2><button class="close">Cerrar</button></div><fieldset id="tracks"></fieldset></dialog>
-<dialog id="setup"><h2>Ayuda de drift</h2>
+<dialog id="setup"><section id="manejoSec"><h2>Manejo en celular</h2><div id="manejo" class="trio dos2"></div><p id="manejoN" class="note" role="status"></p><div id="ladeoSec" hidden><h3>Qué tan rápido gira</h3><div id="sensSet" class="trio"></div><div class="row"><button id="centrar" type="button">Centrar aquí</button></div></div></section><h2>Ayuda de drift</h2>
   <div id="assist" class="trio"></div><p id="assistNote" class="note"></p>
   <div id="sliders"></div>
   <h2 id="ambH">Ambiente</h2><div id="amb" class="trio"></div>
@@ -122,6 +123,6 @@
   <p id="onlineMsg" role="status"></p><p class="fine">Para jugar solo con conocidos. En Bogo, en cambio, cualquiera puede ver tu nombre, tu auto, tu puesto en el ranking y lo que escribas en el chat. Hasta 4 jugadores. La conexión es directa entre ustedes, así que los demás equipos de la sala pueden ver tu dirección IP: juega con gente conocida.</p>
   <div class="row"><button id="onlineClose">Cerrar</button></div></dialog>
 <dialog id="creditsBox"><h2>Créditos</h2><p>Los modelos 3D son de sus autores en Sketchfab y se optimizaron para la web. Los que dicen NC no permiten uso comercial.</p><p>Personas: “Casual People”, de <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noopener">vinish.dev</a> (CC BY 4.0), adaptadas. Texturas y cielos: Poly Haven y ambientCG (CC0).</p><p>Voces de la historia: creadas con Qwen3-TTS (Apache 2.0). No imitan a ninguna persona real.</p><ul id="creditList"></ul><div class="row"><button class="main" id="creditsClose">Cerrar</button></div></dialog>
-<script type="module" src="./src/main.js"></script>
+<script type="module" src="./src/entrada.js"></script>
 </body>
 </html>
