@@ -25,3 +25,15 @@ export class Chat {
     let c = this.pace.get(p.id); if (!c) this.pace.set(p.id, c = new Pace()); if (!c.ok(now)) return null; return clean(text) || null;
   }
 }
+// Lo que se conversó en los últimos 30 minutos. Se guarda sólo en este navegador, para no perderlo al recargar o cambiar de ciudad.
+// Cada sala privada va aparte de la ciudad
+export const VER = 30000, GUARDA = 30 * 60000, TOPE = 600;
+export class Historial {
+  constructor(store) { this.store = store; const L = store.get('charla', []); this.L = Array.isArray(L) ? L.filter((m) => m && typeof m.x === 'string' && typeof m.n === 'string' && Number.isFinite(m.t)).map((m) => ({ ...m, x: m.x.slice(0, MAX), n: m.n.slice(0, 40), c: /^#[\da-f]{3,8}$/i.test(m.c) ? m.c : '' })) : []; }
+  // Los del futuro también salen: el reloj del equipo pudo cambiar
+  prune(now) { this.L = this.L.filter((m) => now - m.t < GUARDA && m.t <= now + 60000).slice(-TOPE); }
+  add(m, now) { m.t = now; this.L.push(m); this.prune(now); this.store.set('charla', this.L); return m; }
+  of(sala, now) { this.prune(now); return this.L.filter((m) => m.s === sala); }
+  drop(k) { this.L = this.L.filter((m) => m.me || m.k !== k); this.store.set('charla', this.L); }
+}
+export const hora = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };

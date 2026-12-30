@@ -27,7 +27,7 @@ import { Ranking } from './ranking.js';
 import { Scenes, Radio, before, after } from './scenes.js';
 import { Story, RACES, CHAPTERS, CLASSES, CREW, START, END, info, inClass, money } from './story.js';
 import { Cine } from './cine.js';
-import { Chat, clean as cleanText, FRASES } from './chat.js';
+import { Chat, Historial, hora, VER, GUARDA, clean as cleanText, FRASES } from './chat.js';
 import { Net, cleanCode, cleanName } from './net.js';
 
 const $ = (i) => document.getElementById(i), fmt = (n) => Math.round(n).toLocaleString('es-CO'), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -453,16 +453,22 @@ const rivals = {
   },
 };
 // ---------- Chat ----------
-const chat = new Chat(store), chatOn = () => net.active && screen === 'play' && chat.on && !tale(); let chatWho = null;
+const chat = new Chat(store), chatOn = () => net.active && screen === 'play' && chat.on && !tale(), charla = new Historial(store), salaDe = () => net.city ? 'ciudad' : net.code; let salaVista = '', podaT = 0;
 $('chatFast').replaceChildren(...FRASES.map((t) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = () => { chatSend(t); chatOpen(false); }; return b; }));
-function chatAdd(p, text, me = false) {
-  const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = p.name; b.disabled = me; li.style.setProperty('--c', colorOf(p.id)); b.onclick = () => chatMenu(li, p); li.append(b, ' ' + text); const L = $('chatLog'); L.append(li); while (L.children.length > 30) L.firstChild.remove(); L.scrollTop = 1e6;
-  setTimeout(() => li.classList.add('old'), 11000); if (!me) { sound.chime([19], 'sine', .05); if ($('chatBox').hidden) $('chatDot').hidden = false; }
+function chatRow(m, now) {
+  const li = document.createElement('li'), b = document.createElement('button'), h = document.createElement('time'); b.type = 'button'; b.textContent = m.n; b.disabled = !!m.me; h.textContent = hora(m.t); li.dataset.t = m.t; li.dataset.k = m.me ? '' : m.k; if (m.c) li.style.setProperty('--c', m.c); b.onclick = () => chatMenu(li, { pid: m.k, name: m.n }); li.append(b, ' ' + m.x + ' ', h);
+  const left = VER - (now - m.t); if (left > 0) setTimeout(() => li.classList.add('old'), left); else li.classList.add('old'); $('chatLog').append(li);
 }
-function chatMenu(li, p) { if (li.querySelector('.callar')) { li.querySelector('.callar').remove(); return; } const b = document.createElement('button'); b.type = 'button'; b.className = 'callar'; b.textContent = `Silenciar a ${p.name}`; b.onclick = () => { chat.silence(p); for (const q of [...$('chatLog').children]) if (q.firstChild.textContent === p.name) q.remove(); const n = document.createElement('li'); n.textContent = `Ya no verás mensajes de ${p.name}`; $('chatLog').append(n); setTimeout(() => n.classList.add('old'), 6000); }; li.append(b); }
+function chatAdd(p, text, me = false) {
+  const L = $('chatLog'), leyendo = !$('chatBox').hidden && L.scrollHeight - L.scrollTop - L.clientHeight > 60, now = Date.now(); chatRow(charla.add({ s: salaDe(), n: p.name, k: chat.key(p), x: text, c: colorOf(p.id), me: me ? 1 : 0 }, now), now); if (!leyendo || me) L.scrollTop = 1e6; // si está leyendo lo anterior, no se le mueve
+  if (!me) { sound.chime([19], 'sine', .05); if ($('chatBox').hidden) $('chatDot').hidden = false; }
+}
+// Al entrar a la ciudad o a una sala se muestra lo conversado ahí; lo de más de 30 minutos se va
+function chatPast() { const now = Date.now(), s = salaDe(); if (s !== salaVista) { salaVista = s; $('chatLog').replaceChildren(); for (const m of charla.of(s, now)) if (!chat.mute.has(m.k) || m.me) chatRow(m, now); $('chatLog').scrollTop = 1e6; } if (now - podaT > 20000) { podaT = now; for (const li of [...$('chatLog').children]) if (now - li.dataset.t > GUARDA) li.remove(); } }
+function chatMenu(li, p) { if (li.querySelector('.callar')) { li.querySelector('.callar').remove(); return; } const b = document.createElement('button'); b.type = 'button'; b.className = 'callar'; b.textContent = `Silenciar a ${p.name}`; b.onclick = () => { chat.silence(p); charla.drop(p.pid); for (const q of [...$('chatLog').children]) if (q.dataset.k === String(p.pid)) q.remove(); const n = document.createElement('li'); n.dataset.t = Date.now(); n.textContent = `Ya no verás mensajes de ${p.name}`; $('chatLog').append(n); setTimeout(() => n.classList.add('old'), 6000); }; li.append(b); }
 function chatSend(t) { const x = cleanText(t); if (!x || !chatOn()) return false; if (!chat.mine.ok(performance.now())) { $('chatNote').textContent = 'Vas muy rápido. Espera un momento.'; return false; } net.say(x); chatAdd({ id: net.me, name: net.players[net.slot]?.name ?? 'Tú' }, x, true); return true; }
-function chatOpen(v) { if (v && (!chatOn() || paused)) return; $('chatBox').hidden = !v; $('chat').classList.toggle('open', v); document.body.classList.toggle('chateando', v); if (v) { input.clear(); $('chatNote').textContent = net.city ? 'Lo ve toda la ciudad. No compartas datos personales.' : 'Lo ve tu sala.'; $('chatDot').hidden = true; $('chatLog').scrollTop = 1e6; $('chatIn').focus({ preventScroll: true }); } else $('chatIn').blur(); }
-function chatUi() { const on = chatOn(); if ($('chat').hidden === on) { $('chat').hidden = $('chatBtn').hidden = !on; if (!on) { chatOpen(false); if (!net.active) { $('chatLog').replaceChildren(); chat.reset(); } } } }
+function chatOpen(v) { if (v && (!chatOn() || paused)) return; $('chatBox').hidden = !v; $('chat').classList.toggle('open', v); document.body.classList.toggle('chateando', v); if (v) { input.clear(); $('chatNote').textContent = net.city ? 'Lo ve toda la ciudad. No compartas datos personales. Aquí quedan los últimos 30 minutos.' : 'Lo ve tu sala. Aquí quedan los últimos 30 minutos.'; $('chatDot').hidden = true; $('chatLog').scrollTop = 1e6; $('chatIn').focus({ preventScroll: true }); } else { $('chatIn').blur(); $('chatLog').scrollTop = 1e6; } }
+function chatUi() { const on = chatOn(); if ($('chat').hidden === on) { $('chat').hidden = $('chatBtn').hidden = !on; if (!on) { chatOpen(false); if (!net.active) { $('chatLog').replaceChildren(); salaVista = ''; chat.reset(); } } } if (on) chatPast(); }
 $('chatForm').onsubmit = (e) => { e.preventDefault(); if (!$('chatIn').value.trim()) { chatOpen(false); return; } if (chatSend($('chatIn').value)) { $('chatIn').value = ''; chatOpen(false); } }; $('chatIn').onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') chatOpen(false); };
 $('chatBtn').onclick = () => { chatOpen($('chatBox').hidden); $('chatBtn').blur(); }; $('chatOff').onclick = () => { chat.toggle(false); chatOpen(false); news('Chat apagado. Se enciende en Ayuda de drift.'); chatSet(); }; $('chatFree').onclick = () => { chat.free(); $('chatFree').textContent = 'Listo, ya los oyes a todos'; };
 const chatSet = () => trio('chatSet', 'chat', [{ id: 'si', name: 'Encendido' }, { id: 'no', name: 'Apagado' }], chat.on ? 'si' : 'no', (v) => chat.toggle(v === 'si')); chatSet();

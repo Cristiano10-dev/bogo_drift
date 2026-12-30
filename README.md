@@ -21,7 +21,7 @@ En la ciudad, los demás pilotos usan un modelo liviano (`public/lite`, unos 11.
 
 ## Chat en línea
 
-`Enter` o el botón de mensaje. En la ciudad lo ve toda la ciudad; en una sala privada, sólo la sala. Las reglas están en `src/chat.js`: tapa insultos, enlaces, correos y teléfonos, limita la frecuencia y permite silenciar a alguien o apagar el chat. Los mensajes no se guardan. En la ciudad pasan por relevos MQTT públicos, así que no son privados.
+`Enter` o el botón de mensaje. En la ciudad lo ve toda la ciudad; en una sala privada, sólo la sala. Las reglas están en `src/chat.js`: tapa insultos, enlaces, correos y teléfonos, limita la frecuencia y permite silenciar a alguien o apagar el chat. Cada mensaje se ve 30 segundos y queda 30 minutos en el historial al abrir el chat; ese historial se guarda sólo en el navegador de cada quien, así que incluye lo que recibió estando conectado. En la ciudad pasan por relevos MQTT públicos, así que no son privados.
 
 ## Vallas
 
