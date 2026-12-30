@@ -5,8 +5,10 @@
 <title>Bogo Drift</title>
 <meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, unida por carretera con Medellín, Cali, Tokio, Los Ángeles y Dubái, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 59 autos. En el modo historia empiezas con un solo auto, ganas plata en carreras y compras los demás. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14181d">
+<meta name="theme-color" content="#0d1116">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
+<script>/* Celular: nada naranja en pantalla completa, porque Safari pinta con ese color la franja de la hora */
+if (matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) <= 600) document.documentElement.classList.add('cel', self === top ? 'fuera' : 'dentro')</script>
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body data-screen="load">
