@@ -5,7 +5,7 @@ import LINES from './voces.json';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), BASE = import.meta.env.BASE_URL;
 // Quién actúa cada papel: número del modelo en public/gente y color de la ropa
 export const CAST = { Chucho: { m: 5 }, 'Toño': { m: 3, tint: '#c8332c' }, Mara: { m: 6 }, Kenji: { m: 0 }, 'La Ingeniera': { m: 9, tint: '#2b2f36' }, 'El Fantasma': { m: 1, tint: '#17191d' }, Nico: { m: 1, tint: '#17191d' } };
-export const before = (r) => LINES[r.n ? r.id : 'prologo'], after = (r) => r.n === 19 ? [...LINES.final, ...LINES.final2] : r.boss ? LINES[r.id + 'b'] : null, RADIO = LINES;
+export const before = (r) => LINES[r.n ? r.id : 'prologo'], after = (r) => r.n === 19 ? [...LINES.final.filter((l) => l.who === 'Nico'), ...LINES.final.filter((l) => l.who !== 'Nico'), ...LINES.final2] : r.boss ? LINES[r.id + 'b'] : null, RADIO = LINES;
 // Tiempo en pantalla: lo que dura la voz, o lo que toma leerla
 export const lasts = (l) => l.d ? l.d + .55 : 1.4 + l.t.length * .062;
 const mood = (L) => L.some((l) => /El Fantasma|Toño|Kenji|Ingeniera/.test(l.who)) && !L.some((l) => l.p === 'triste') ? 'tension' : 'triste';

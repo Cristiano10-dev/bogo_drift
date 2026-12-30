@@ -216,3 +216,4 @@ body[data-scene=on] #escSkip{display:block;position:absolute;top:calc(2vh + var(
 /* Sin zoom por gestos: sólo se permite deslizar dentro de los paneles */
 html{touch-action:none}button,label,a,input{touch-action:pan-y}#touch button,#pauseBtn,#camBtn,#mapBtn{touch-action:none}html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body.touch #keys{display:none}
+#escH{margin-top:28px;font-size:20px;font-weight:800;font-stretch:112%}#escenas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#escenas button{background:#ffffff14;border-radius:12px;padding:0 16px;font-weight:700}#escenas button:hover{background:#ffffff2b}

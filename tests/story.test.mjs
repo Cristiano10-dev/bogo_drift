@@ -37,3 +37,7 @@ test('rivales: terminan siempre y la dificultad sube', () => {
   const time = (r) => Math.min(...r.cars.map((c, k) => { const f = lap(r, c, r.skill + (r.boss ? [.04, -.02, -.05] : [.03, 0, -.05])[k], r.pace); assert.ok(f > 60, `${r.id} ${c} no terminó`); return f; }));
   const a = RACES[0], z = RACES[19]; assert.ok(lap(a, START, 1.02, 33) < time(a), 'la primera se puede ganar'); assert.ok(lap(z, START, 1.02, 33) > time(z) * 1.1, 'el final exige un auto mejor');
 });
+test('cada carrera tiene su escena, con voz grabada y subtítulo', () => {
+  const V = JSON.parse(fs.readFileSync(new URL('../src/voces.json', import.meta.url))); for (const r of RACES) { assert.ok(V[r.n ? r.id : 'prologo']?.length, r.id); if (r.boss && r.n < 19) assert.ok(V[r.id + 'b']?.length, r.id); }
+  for (const k of ['salida', 'primero', 'pasaron', 'drift', 'golpe', 'ultima', 'gana', 'pierde']) assert.ok(V['r-' + k]); for (const l of Object.values(V).flat()) { assert.ok(l.t && !/[\[\]]/.test(l.t) && l.d > 1); assert.ok(fs.existsSync(new URL(`../public/voces/${l.f}.mp3`, import.meta.url)), l.f); }
+});
