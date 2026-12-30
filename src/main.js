@@ -333,11 +333,14 @@ const input = new Input((code, e) => {
 
 // ---------- En línea ----------
 const colorOf = (id) => id.startsWith('bot') ? COLORS[+id[3] + 1] : COLORS[Math.max(0, net.players.findIndex((p) => p.id === id)) % COLORS.length];
-const row = (p, val) => { const li = document.createElement('li'); li.style.setProperty('--c', colorOf(p.id)); li.append(p.name); if (val !== undefined) { const s = document.createElement('span'); s.textContent = val; li.append(s); } return li; };
+const row = (p, val) => { const li = document.createElement('li'); li.style.setProperty('--c', colorOf(p.id)); const b = document.createElement('b'); b.textContent = p.name; li.append(b); if (val !== undefined) { const s = document.createElement('span'); s.textContent = val; li.append(s); } return li; };
+let barH = 0;
 function board() {
-  const on = net.active && net.players.length > 1; let list = !on ? [] : net.players.map((p) => ({ p, v: p.id === net.me ? score.total : net.remotes.get(p.id)?.total ?? 0 })).sort((a, b) => b.v - a.v).slice(0, 6).map(({ p, v }) => row(p, fmt(v)));
+  const on = net.active && net.players.length > 1; let list = !on ? [] : net.players.map((p) => ({ p, v: p.id === net.me ? score.total : net.remotes.get(p.id)?.total ?? 0 })).sort((a, b) => b.v - a.v).map(({ p, v }) => { const li = row(p, fmt(v)); if (p.id === net.me) li.className = 'me'; return li; });
   if (mode.laps && screen === 'play') list = standings().map((e) => { const li = row(e, e.fin ? clockText(e.fin) : `V${Math.min(laps(), e.prog?.lap ?? 1)}`); if (e.me) li.className = 'me'; return li; });
-  $('board').replaceChildren(...list); if ($('result').open || over) $('rBoard').replaceChildren(...list.map((l) => l.cloneNode(true)));
+  list.forEach((l, i) => { l.dataset.n = i + 1; }); // arriba al centro: los primeros, siempre tú, y cuántos más hay
+  const max = innerWidth < 1000 ? 4 : 6, me = list.findIndex((l) => l.className === 'me'), top = list.length <= max ? list : me < max ? list.slice(0, max) : [...list.slice(0, max - 1), list[me]], more = list.length - top.length, end = document.createElement('li'); end.className = 'mas'; end.textContent = `+${more}`; $('board').replaceChildren(...top, ...(more ? [end] : [])); const h = top.length ? $('board').offsetHeight + 6 : 0; if (h !== barH) { barH = h; document.body.style.setProperty('--bar', h + 'px'); }
+  if ($('result').open || over) $('rBoard').replaceChildren(...list.slice(0, 8).map((l) => l.cloneNode(true)));
 }
 function roomUi() {
   const on = net.active && !net.city, guest = on && !net.host; $('room').hidden = !on; $('online').hidden = on || tale(); for (const i of document.querySelectorAll('[name=mode]')) i.disabled = on && i.value === 'story'; $('roomCode').textContent = net.code; $('people').replaceChildren(...net.players.map((p) => row(p)));
