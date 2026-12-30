@@ -4,6 +4,7 @@ import { ROAD, PARK } from './map.js';
 import { K, FLOOR, BASE_LIM, grow, pathD, sd } from './plan.js';
 import bogo from './cities/bogo.js';
 import medellin from './cities/medellin.js';
+import cali from './cities/cali.js';
 import tokio from './cities/tokio.js';
 import losangeles from './cities/losangeles.js';
 import dubai from './cities/dubai.js';
@@ -11,7 +12,7 @@ import { LINKS } from './cities/links.js';
 import { stations, blocks } from './estaciones.js';
 export { K, FLOOR, sd };
 
-export const LIM = grow(BASE_LIM), DEFS = Object.fromEntries([bogo, medellin, tokio, losangeles, dubai, ...LINKS].map((d) => [d.id, d]));
+export const LIM = grow(BASE_LIM), DEFS = Object.fromEntries([bogo, medellin, cali, tokio, losangeles, dubai, ...LINKS].map((d) => [d.id, d]));
 const CELL = 16, FAR = 4, key = (i, j) => (i + 512) * 1024 + j + 512;
 export class CityMap {
   constructor(id = 'bogo') {

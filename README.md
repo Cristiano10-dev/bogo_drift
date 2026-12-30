@@ -15,6 +15,10 @@ npm run dev
 
 En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanque.js`). Atiende el avatar del creador (`src/avatar.js`), que camina hasta el auto con la manguera. Al detenerse en un puesto regalan turbo y drift x2, y desde ahí se puede apoyar el juego en [Ko-fi](https://ko-fi.com/bogodrift). Apoyar no da ventajas. El mismo enlace está en los menús y en los resultados de Historia y Carrera.
 
+## Dona y sal en el juego
+
+Quien apoya en Ko-fi puede quedarse a vivir en una ciudad con su nombre encima. En el menú, «Dona y sal en el juego» arma el personaje y copia un código como `BOGO-cali-3-5-1-Ana`, que se pega en el mensaje de la donación. Para publicarlo, revisa el nombre y agrega el código en `public/donantes.txt`, una línea por persona. La lógica está en `src/donantes.js`.
+
 ## Modo historia
 
 Seis años después de que Nico, tu hermano, subiera al Monte Sakura y no volviera, Don Chucho te entrega su Miata. Cada jefe vencido cuenta un pedazo de esa noche. Las escenas, la cámara y la radio están en `src/scenes.js`; el guion, en `tools/voces/guion.mjs`.
@@ -52,6 +56,7 @@ Los autos se ajustan en `src/data.js` y el manejo en `src/physics.js`.
   - **Ítems**: drift x2 (60 s), drift x3 (25 s), turbo, escudo y puntos (`src/items.js`).
   - **Bogo** se rehízo con avenidas curvas, seis glorietas, seis puentes y dos orejas, y es cuatro veces más grande. El trazado está en `src/cities/bogo.js` y el motor de vías en `src/vias.js`.
   - **Medellín** (río curvo con puentes, metro elevado, arcos de Punto Cero) y **Tokio** (autopista elevada Shuto C1 en anillo con tres salidas, cruce de Shibuya) también son de avenidas curvas.
+  - **Cali** (`src/cities/cali.js`): río Cali y Cauca, La Ermita, el Gato del Río, Torre de Cali, San Antonio, Siloé con su cable, Juanchito y la subida a Cristo Rey. El sur queda hacia arriba del mapa. Se llega desde Bogo por La Línea y desde Medellín por la Autopista del Café.
   - **Los Ángeles** (Cuatro Niveles, río de concreto, pista de Long Beach y Mulholland Drive) y **Dubái** (Sheikh Zayed, El Marco, dunas y Jebel Jais) usan el mismo motor.
   - **Medellín y Tokio**: en cada salida el juego pregunta si quieres viajar y, si aceptas, se maneja por una carretera hasta la otra ciudad.
   - **Público** en calles, tribunas, curvas y ventanas (`src/crowd.js`) y **repeticiones** tras un choque fuerte o un drift de más de 8.000 puntos (`src/replay.js`; se apagan en Ayuda de drift).

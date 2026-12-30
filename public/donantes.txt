@@ -1,0 +1,5 @@
+# Personas que apoyaron Bogo Drift y viven en el juego. Un código por línea; las líneas con # no cuentan.
+# 1. Llega una donación a Ko-fi con un código en el mensaje, por ejemplo: BOGO-cali-3-5-1-Ana
+# 2. Revisa que el nombre sea adecuado y pega el código abajo.
+# 3. Guarda el cambio: al publicarse la página, la persona aparece en su ciudad.
+# Para quitar a alguien, borra su línea.

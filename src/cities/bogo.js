@@ -69,7 +69,7 @@ function plan() {
 export default {
   id: 'bogo', name: 'Bogo', roads: [], vias, lim, hill, plan, peak: { ...PEAK, n: 'Monserrate' }, hillName: 'Vía a La Calera', viewName: 'Mirador de La Calera',
   square: { x0: 107, x1: 200, z0: 182, z1: 256 },
-  portals: [{ to: 'medellin', link: 'andes', end: 0, x: -489, z: -147, yaw: 1.88 }, { to: 'tokio', link: 'regreso', end: 1, x: -61, z: 488, yaw: Math.PI }, { to: 'dubai', link: 'oriente', end: 1, x: -41, z: -508, yaw: 0 }],
+  portals: [{ to: 'medellin', link: 'andes', end: 0, x: -489, z: -147, yaw: 1.88 }, { to: 'tokio', link: 'regreso', end: 1, x: -61, z: 488, yaw: Math.PI }, { to: 'dubai', link: 'oriente', end: 1, x: -41, z: -508, yaw: 0 }, { to: 'cali', link: 'linea', end: 0, x: -488, z: 320.5, yaw: 2.06 }],
   places: [
     { n: 'Mirador de La Calera', view: 1, big: 1 }, { n: 'Plaza de Bolívar', x: 154, z: 240, big: 1 }, { n: 'La Candelaria', x: 318, z: 200, big: 1 }, { n: 'Torre Colpatria', x: 206, z: 14, big: 1 }, { n: 'Plaza de Toros', x: 286, z: -34, big: 1 }, { n: 'Parque de la 93', x: 136, z: -372, big: 1 }, { n: 'Centro Comercial Bogo', x: 118, z: -168, big: 1 }, { n: 'Centro Financiero', x: 300, z: -385, big: 1 }, { n: 'Parque Simón Bolívar', x: -244, z: -122, big: 1 },
     { n: 'Glorieta de Los Héroes', x: -40, z: -266, big: 1 }, { n: 'Glorieta de Banderas', x: -294, z: 214, big: 1 }, { n: 'Glorieta de la 63', x: -228, z: -203 }, { n: 'Glorieta de la 100', x: 62, z: -381 }, { n: 'Glorieta de San Diego', x: 214, z: 89 }, { n: 'Glorieta de la Calle 6', x: 76, z: 400 },

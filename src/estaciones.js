@@ -4,6 +4,7 @@ export const KOFI = 'https://ko-fi.com/bogodrift';
 const AT = {
   bogo: [[343.1, 415.2, 1.378, 'Carrera Séptima'], [-681.0, -613.5, -0.373, 'Calle 80'], [652.2, -809.2, 1.285, 'Avenida Circunvalar'], [-767.5, 701.4, 3.521, 'Calle 6'], [46.8, -295.3, -1.229, 'Avenida Caracas'], [-494.4, 91.4, 1.687, 'Avenida 68']],
   medellin: [[374.1, 308.2, 3.189, 'Calle 10'], [-520.0, -515.7, -0.178, 'Calle 80'], [-538.8, 518.1, 0.126, 'Calle 4 Sur'], [210.3, -526.7, 0.162, 'Calle 80']],
+  cali: [[1.6, 116.9, 3.321, 'Carrera 15'], [282.3, -474.2, 1.767, 'Calle 5'], [-323.5, -580.0, 1.661, 'Autopista Simón Bolívar'], [-377.1, 470.8, -0.152, 'Avenida 6 Norte'], [287.4, 415.1, 1.681, 'Calle 5'], [-356.6, 150.9, 3.072, 'Carrera 15']],
   tokio: [[227.3, 587.4, 0.089, 'Avenida de la Bahía'], [-484.3, -587.0, 1.703, 'Meiji-dori'], [635.8, -493.2, 3.402, 'Yasukuni-dori'], [-580.1, 363.6, 0.091, 'Harumi-dori']],
   losangeles: [[-282.6, 384.8, -0.118, 'Slauson Avenue'], [357.9, -561.8, 1.636, 'Alameda Street'], [-654.1, -560.8, 1.477, 'Pacific Coast Highway'], [661.4, 600.6, -0.324, 'Shoreline Drive']],
   dubai: [[500.4, 19.4, 1.523, 'Emirates Road'], [-650.9, -636.9, 1.664, 'Jumeirah Beach Road'], [-397.8, 364.6, -1.561, 'Jumeirah Beach Road'], [-39.0, -550.0, 1.968, 'Al Khail Road']],

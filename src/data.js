@@ -73,10 +73,13 @@ const L = [[0, 0], [94, 0], [94, 96], [68, 96], [68, 49], [34, 49], [34, 96], [0
 export const CITIES = [
   city({ id: 'bogo', name: 'Bogo', sky: ['#3f78b8', '#a9c4dc', '#8f8b83'] }),
   city({ id: 'medellin', name: 'Medellín', sky: ['#2f7fcb', '#a8cbe2', '#8d8f78'], sunColor: '#ffeec4', sunPower: 2.8 }),
+  city({ id: 'cali', name: 'Cali', sky: ['#2b84d6', '#bcd9ea', '#8f9a74'], sunColor: '#ffe7b0', sunPower: 3 }),
   city({ id: 'tokio', name: 'Tokio', amb: 'night', ambient: 2.1, sky: ['#6b8fb4', '#dfe3ea', '#83868e'] }),
   city({ id: 'losangeles', name: 'Los Ángeles', amb: 'sunset', sky: ['#3f86c4', '#dfe0d6', '#9a8f78'], sunColor: '#ffe9bd', sunPower: 2.8, fog: [480, 3000] }),
   city({ id: 'dubai', name: 'Dubái', sky: ['#4a93cf', '#eadfc8', '#b59a6c'], sunColor: '#fff0cf', sunPower: 3, fog: [450, 2900], smoke: '#f0e4cc' }),
   city({ id: 'andes', link: true, name: 'Autopista de los Andes', place: 'Entre Bogo y Medellín', sky: ['#2f78bd', '#c0d6e2', '#7f8a68'], fog: [520, 3000] }),
+  city({ id: 'linea', glb: 'andes', link: true, name: 'Alto de La Línea', place: 'Entre Bogo y Cali', sky: ['#2f78bd', '#c0d6e2', '#7f8a68'], fog: [420, 2600] }),
+  city({ id: 'valle', glb: 'andes', link: true, name: 'Autopista del Café', place: 'Entre Medellín y Cali', amb: 'sunset', sky: ['#2f78bd', '#d8dcc8', '#7f8a68'], fog: [520, 3000] }),
   city({ id: 'mar', link: true, name: 'Autopista del Pacífico', place: 'Entre Medellín y Tokio', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),
   city({ id: 'regreso', glb: 'mar', link: true, name: 'Autopista del Pacífico', place: 'Entre Tokio y Bogo', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),
   city({ id: 'pacifico', glb: 'mar', link: true, name: 'Puente del Pacífico', place: 'Entre Tokio y Los Ángeles', amb: 'sunset', sky: ['#4a86bd', '#dbe7ee', '#5f7f8c'], fog: [400, 2200] }),

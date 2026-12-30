@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bogo Drift</title>
-<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, unida por carretera con Medellín, Tokio, Los Ángeles y Dubái, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 59 autos. En el modo historia empiezas con un solo auto, ganas plata en carreras y compras los demás. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
+<meta name="claude:search" content="Juego de drift en 3D para el navegador. Empieza en Bogo, una ciudad abierta y en línea inspirada en Bogotá, unida por carretera con Medellín, Cali, Tokio, Los Ángeles y Dubái, con duelos entre jugadores, ítems y la subida a La Calera, y suma 8 pistas y 59 autos. En el modo historia empiezas con un solo auto, ganas plata en carreras y compras los demás. En todos se derrapa para sumar puntos: el contador crece mientras dura el drift, se corta al enderezar y entrega el puntaje. Se juega con teclado, mando o pantalla táctil.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#14181d">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f0381b'/%3E%3Cpath d='M5 25C9 12 17 7 28 8M11 27C14 18 20 14 29 15' stroke='%23fff' stroke-width='3.5' fill='none'/%3E%3C/svg%3E">
@@ -21,7 +21,7 @@
 <main id="menu">
   <header>
     <h1 class="logo">Bogo Drift</h1>
-    <nav><a class="link" id="kofiTop" target="_blank" rel="noopener">Invítanos un tinto</a><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
+    <nav><button id="donaTop" class="link">Dona<span> y sal en el juego</span></button><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
   </header>
   <section class="car" aria-label="Auto">
     <h2 id="carName"></h2>
@@ -37,11 +37,24 @@
     <div id="room" hidden><p><span>Sala</span><b id="roomCode"></b><button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
     <label class="who">Tu nombre<input id="cName" maxlength="14" autocomplete="nickname" placeholder="Piloto"></label>
     <div class="gos"><button id="go">Salir a pista</button><button id="online">Sala privada</button></div>
-    <a class="kofi" id="kofiMenu" target="_blank" rel="noopener" hidden></a>
+    <button class="kofi" id="donaBtn"></button>
     <p id="record"></p>
+  </section>
+  <section class="race glass" id="dona" aria-labelledby="donaH" hidden>
+    <div class="cab"><h2 id="donaH">Dona y sal en el juego</h2><button id="donaNo">Volver</button></div>
+    <p class="note">Invítanos un tinto y tu personaje se queda a vivir en la ciudad que elijas, con tu nombre encima.</p>
+    <div class="gira"><button id="dPrev" aria-label="Personaje anterior">‹</button><b id="dFace" role="status"></b><button id="dNext" aria-label="Personaje siguiente">›</button></div>
+    <label class="who">Nombre o apodo<input id="dName" maxlength="16" autocomplete="off" placeholder="Así saldrá en el juego"></label>
+    <fieldset id="dInk"><legend>Ropa</legend></fieldset>
+    <div class="dos"><label>Ciudad<select id="dCity"></select></label><label>Qué hace<select id="dMove"></select></label></div>
+    <p class="cod"><span>Tu código</span><b id="dCode"></b><button id="dCopy">Copiar</button></p>
+    <a class="kofi" id="dGo" target="_blank" rel="noopener"></a>
+    <p id="dMsg" role="status">Al donar, pega este código en el mensaje de Ko-fi.</p>
+    <p class="note">Tu nombre será público. Cada persona se revisa y se agrega a mano, así que no sale de inmediato. Donar no da ventajas en las carreras.</p>
   </section>
 </main>
 
+<div id="fans" aria-hidden="true"></div>
 <div id="hud" aria-hidden="true">
   <div class="total"><span>Total</span><b id="total">0</b><small id="bestLine"></small></div>
   <ol id="board" aria-label="Jugadores"></ol>

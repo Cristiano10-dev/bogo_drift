@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CityMap, K, FLOOR } from '../src/city.js';
 import { Nav, along, point } from '../src/nav.js';
-for (const id of ['bogo', 'medellin', 'tokio', 'losangeles', 'dubai']) {
+for (const id of ['bogo', 'medellin', 'cali', 'tokio', 'losangeles', 'dubai']) {
 const map = new CityMap(id), nav = new Nav(map), H = map.hill.path, G = map.garages[0], from = [map.spawns[0], map.nearest(-384, -384), { x: map.places.find((p) => p.y > 5 && p.y < 60).x, z: map.places.find((p) => p.y > 5 && p.y < 60).z, y: map.places.find((p) => p.y > 5 && p.y < 60).y }, H[Math.round(H.length * .6)], { ...map.entry(map.portals[1].link) }].map((p) => ({ y: 0, ...p }));
 for (const [i, a] of from.entries()) test(`${id}: desde el punto ${i + 1} hay ruta libre a todos los lugares`, () => {
   for (const b of [...map.places, ...map.goals]) {

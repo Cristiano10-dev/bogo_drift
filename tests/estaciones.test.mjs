@@ -4,7 +4,7 @@ import { CityMap } from '../src/city.js';
 import { Nav } from '../src/nav.js';
 import { Pump, KOFI, FILL } from '../src/estaciones.js';
 
-for (const id of ['bogo', 'medellin', 'tokio', 'losangeles', 'dubai']) test(`${id}: estaciones fuera de la calle, con puestos libres y con ruta`, () => {
+for (const id of ['bogo', 'medellin', 'cali', 'tokio', 'losangeles', 'dubai']) test(`${id}: estaciones fuera de la calle, con puestos libres y con ruta`, () => {
   const m = new CityMap(id), nav = new Nav(m); assert.ok(m.stations.length >= 4); assert.equal(m.places.filter((p) => p.gas).length, m.stations.length);
   for (const s of m.stations) {
     assert.ok(m.vias.edge(s.x, s.z) > 4, s.n); for (const [x, z] of s.bays) { assert.ok(m.dist(x, z, 0) > 1.4, `${s.n} puesto tapado ${m.dist(x, z, 0)}`); assert.equal(m.height(x, z, 0), 0); }

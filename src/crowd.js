@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { K } from './plan.js';
 import { Ragdolls } from './ragdoll.js';
 import { crew } from './estaciones.js';
+import { homes } from './donantes.js';
 import { loadPeople, skeleton, CLIPS, FRAMES } from './people.js';
 
 const CELL = 40, SHOW = 620, FARV = 150, BAY = 3.25, rnd = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -51,12 +52,14 @@ export class Crowd {
       }` });
     this.sets = D.gente.map((L) => L.map((m) => { const g = new THREE.InstancedBufferGeometry(), at = (k, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(SHOW * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }; for (const k of ['position', 'normal', 'uv', 'hue', 'color']) g.setAttribute(k, m[k]); g.setIndex(m.index); const o = { ipos: at('ipos', 4), info: at('info', 4), tint: at('tint', 3), L: [], g }; g.instanceCount = 0; o.mesh = new THREE.Mesh(g, mat); o.mesh.frustumCulled = false; this.group.add(o.mesh); return o; })); this.next = 0; if (this.cells) this.group.visible = true;
   }
+  // Personas que apoyaron el juego: van con nombre, ropa y gesto propios
+  settle(L) { this.fans = L; if (this.map) this.build(this.map); }
   build(map) {
-    this.map = map; this.rag.clear(); this.cells = null; this.group.visible = false; if (!map?.deep) return; const L = this.all = people(map); this.cells = new Map(); for (const p of L) { p.m ??= Math.floor(p.s * 9973) % 12; p.calm = p.w ? p.s < .5 ? 0 : 1 : [0, 0, 1, 2, 2][Math.floor(p.s * 613) % 5]; p.joy = p.w || p.m === 5 && map.stations ? 3 : [3, 4, 5, 2, 4][Math.floor(p.s * 811) % 5]; const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; this.cells.has(k) ? this.cells.get(k).push(p) : this.cells.set(k, [p]); } this.near = []; this.next = 0; this.group.visible = !!this.sets;
+    this.map = map; this.named = []; this.rag.clear(); this.cells = null; this.group.visible = false; if (!map?.deep) return; const L = this.all = people(map); if (map.vias && this.fans?.length) for (const h of homes(map, this.fans)) { const k = CLIPS.indexOf(h.clip), p = { ...h, w: 0, s: (h.x * 7.31 % 1 + 1) % 1, c: 0, h: 1.03, calm: k, joy: k === 1 || k === 2 ? 4 : k, ink: h.ink ? new THREE.Color(h.ink) : null }; L.push(p); this.named.push(p); } this.cells = new Map(); for (const p of L) { p.m ??= Math.floor(p.s * 9973) % 12; if (!p.name) p.calm = p.w ? p.s < .5 ? 0 : 1 : [0, 0, 1, 2, 2][Math.floor(p.s * 613) % 5]; if (!p.name) p.joy = p.w || p.m === 5 && map.stations ? 3 : [3, 4, 5, 2, 4][Math.floor(p.s * 811) % 5]; const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; this.cells.has(k) ? this.cells.get(k).push(p) : this.cells.set(k, [p]); } this.near = []; this.next = 0; this.group.visible = !!this.sets;
   }
   // Actores de una escena: { m: modelo, clip, tint, x, y, z, yaw, t }. Con null se bajan del escenario
-  stage(L, world) {
-    if (!this.sets) return; for (const S of this.sets) for (const o of S) { o.g.instanceCount = 0; o.mesh.visible = false; } if (!L) { this.group.visible = !!this.cells; this.next = 0; return; } this.group.visible = true; this.#light(world, true);
+  stage(L, world, fill = 0) {
+    if (!this.sets) return; for (const S of this.sets) for (const o of S) { o.g.instanceCount = 0; o.mesh.visible = false; } if (!L) { this.group.visible = !!this.cells; this.next = 0; return; } this.group.visible = true; this.#light(world, true); if (fill) { const U = this.u; U.sky.value.addScalar(fill); U.gnd.value.addScalar(fill * .8); }
     L.forEach((p) => { const o = this.sets[p.m][0], i = o.g.instanceCount++, k = CLIPS.indexOf(p.clip); o.ipos.array.set([p.x, p.y, p.z, p.yaw], i * 4); o.info.array.set([1.02, k, p.t * SPEED[k], p.m], i * 4); o.tint.array.set(p.tint ? new THREE.Color(p.tint).toArray() : [-1, 0, 0], i * 3); o.ipos.needsUpdate = o.info.needsUpdate = o.tint.needsUpdate = o.mesh.visible = true; });
   }
   // La gente recibe la luz del lugar; en escena se suma relleno para que de noche se vean las caras
@@ -77,7 +80,7 @@ export class Crowd {
     for (const b of this.rag.L) skeleton(b.X, this.D.data, CLIPS.length * FRAMES + b.slot, .92 * b.k, b.X[2][0], b.X[2][2]); if (this.rag.L.length) this.D.bones.needsUpdate = true;
     // Sólo se envían las personas que entran en la cámara y no están detrás de un edificio
     const cull = world.track?.cull; cull?.view(world.camera, 1.2); for (const S of this.sets) for (const o of S) o.n = 0; this.drawn = 0;
-    for (const p of this.near) { if (cull && !p.rag && !cull.sees(p.x + p.ox, p.y, p.z + p.oz, .6, 2.2)) continue; this.drawn++; const o = p.o, n = o.n++, i = n * 4, t = n * 3; if (Math.floor(p.s * 457) % 5 < 3) TINT[p.c].toArray(o.tint.array, t); else o.tint.array[t] = -1; const P = o.ipos.array, I = o.info.array, b = p.rag, glad = this.cheer > .12 + p.s * .55; if (b) { P[i] = b.X[2][0]; P[i + 1] = 0; P[i + 2] = b.X[2][2]; P[i + 3] = 0; I[i] = 1; I[i + 1] = CLIPS.length; I[i + 2] = b.slot; I[i + 3] = p.m; continue; } const clip = glad ? p.joy : p.calm; P[i] = p.x + p.ox; P[i + 1] = p.y; P[i + 2] = p.z + p.oz; P[i + 3] = p.yaw; I[i] = p.h; I[i + 1] = clip; I[i + 2] = this.t * SPEED[clip] * (.85 + p.s * .3) + p.s * 7; I[i + 3] = p.m + (p.w ? 100 : 0); }
+    for (const p of this.near) { if (cull && !p.rag && !cull.sees(p.x + p.ox, p.y, p.z + p.oz, .6, 2.2)) continue; this.drawn++; const o = p.o, n = o.n++, i = n * 4, t = n * 3; if (p.name) p.ink ? p.ink.toArray(o.tint.array, t) : o.tint.array[t] = -1; else if (Math.floor(p.s * 457) % 5 < 3) TINT[p.c].toArray(o.tint.array, t); else o.tint.array[t] = -1; const P = o.ipos.array, I = o.info.array, b = p.rag, glad = this.cheer > .12 + p.s * .55; if (b) { P[i] = b.X[2][0]; P[i + 1] = 0; P[i + 2] = b.X[2][2]; P[i + 3] = 0; I[i] = 1; I[i + 1] = CLIPS.length; I[i + 2] = b.slot; I[i + 3] = p.m; continue; } const clip = glad ? p.joy : p.calm; P[i] = p.x + p.ox; P[i + 1] = p.y; P[i + 2] = p.z + p.oz; P[i + 3] = p.yaw; I[i] = p.h; I[i + 1] = clip; I[i + 2] = this.t * SPEED[clip] * (.85 + p.s * .3) + p.s * 7; I[i + 3] = p.m + (p.w ? 100 : 0); }
     for (const S of this.sets) for (const o of S) { o.g.instanceCount = o.n; o.mesh.visible = o.n > 0; if (o.n) o.ipos.needsUpdate = o.info.needsUpdate = o.tint.needsUpdate = true; } return close;
   }
 }

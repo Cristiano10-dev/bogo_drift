@@ -50,7 +50,7 @@ function plan() {
 }
 export default {
   id: 'medellin', name: 'Medellín', roads: [], vias, lim, hill, plan, hillName: 'Vía Las Palmas', viewName: 'Mirador Las Palmas',
-  portals: [{ to: 'bogo', link: 'andes', end: 1, x: -419, z: 13, yaw: Math.PI / 2 + .1 }, { to: 'tokio', link: 'mar', end: 0, x: -419, z: 203, yaw: Math.PI / 2 + .1 }],
+  portals: [{ to: 'bogo', link: 'andes', end: 1, x: -419, z: 13, yaw: Math.PI / 2 + .1 }, { to: 'tokio', link: 'mar', end: 0, x: -419, z: 203, yaw: Math.PI / 2 + .1 }, { to: 'cali', link: 'valle', end: 0, x: -8.5, z: 429, yaw: Math.PI + .15 }],
   places: [
     { n: 'Mirador Las Palmas', view: 1, big: 1 }, { n: 'Aeroparque: pista de drift', x: 219, z: 262, big: 1 }, { n: 'Comuna 13', x: -400, z: -154, big: 1 }, { n: 'Estadio Atanasio Girardot', x: -262, z: -75, big: 1 }, { n: 'Jardín Botánico', x: -137, z: -358, big: 1 }, { n: 'Pueblito Paisa', x: -130, z: 115, big: 1 }, { n: 'Plaza Botero', x: 62, z: -210, big: 1 }, { n: 'Edificio Coltejer', x: 122, z: -78 }, { n: 'Parque Lleras', x: 176, z: -67, big: 1 }, { n: 'El Poblado', x: 160, z: 190, big: 1 },
     { n: 'Glorieta de Exposiciones', x: 125, z: 36, big: 1 }, { n: 'Glorieta de la 80', x: -290, z: -165 }, { n: 'Glorieta de Bulerías', x: -175, z: -5 }, { n: 'Azotea Laureles', x: -248, z: 127, y: 13.2 }, { n: 'Azotea Terminal del Sur', x: -128, z: 291, y: 17.6, big: 1 }, { n: 'Azotea El Tesoro', x: 232, z: 129, y: 13.2, big: 1 }, { n: 'Puente de la 33', x: -50, z: 14 }, { n: 'Envigado', x: 137, z: 420 }, { n: 'Robledo', x: -344, z: -400 },
