@@ -9,6 +9,8 @@ export class Nav {
     const LIM = this.L, d = this.map.dist(x, z, 0); if (d < (this.map.vias ? 3.6 : 2.4) || this.map.vias?.over(x, z).some((q) => q.d < q.v.half + 3.6 && q.y > .3 && q.y < 4.7) || x < LIM.x0 + 3 || z < LIM.z0 + 3 || z > LIM.z1 - 3 || x > this.map.hill.edge) return 0;
     const v = this.map.onRoad(x, z) ? 1 : this.map.surface(x, z, 0) === ROAD ? 1.5 : 2.3; return d < 4 && !this.map.vias ? v * 1.35 : v;
   }
+  // Prepara el plano de calles con anticipación, para que la primera ruta no trabe
+  ready() { if (this.L) this.#grid(); return this; }
   #grid() { if (this.cost) return; const { L: LIM, W, H } = this; this.cost = new Float32Array(W * H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) this.cost[j * W + i] = this.#at(LIM.x0 + (i + .5) * C, LIM.z0 + (j + .5) * C); }
   #cell(x, z) { // celda libre más cercana
     const { L: LIM, W, H } = this, a = Math.floor((x - LIM.x0) / C), b = Math.floor((z - LIM.z0) / C); let best = -1, bd = 1e9; for (let r = 0; r < 14 && best < 0; r++) for (let j = b - r; j <= b + r; j++) for (let i = a - r; i <= a + r; i++) { if (Math.max(Math.abs(i - a), Math.abs(j - b)) !== r || i < 0 || j < 0 || i >= W || j >= H || !this.cost[j * W + i]) continue; const d = (i - a) ** 2 + (j - b) ** 2; if (d < bd) { bd = d; best = j * W + i; } } return best;
@@ -44,6 +46,13 @@ export class Nav {
     if (hill(a)) { out.push(...pts(idx(a), 0)); s = gate; }
     const c = gb ? this.#climb(gb, 0, fl(gb, b)) : [], e = hill(b) ? gate : c[0] ?? b, st = this.streets(s, e); if (!st) return null; out.push(...st, ...c); if (hill(b)) out.push(...pts(0, idx(b))); if (gb || hill(b)) out.push(b); return measure(out);
   }
+}
+// Salida de un duelo: sobre la ruta y mirando hacia la meta, en el primer tramo recto con lugar para dos autos.
+// Así nadie arranca de espaldas ni tiene que girar en U. Devuelve null si no hay ruta
+export function salida(map, nav, a, meta) {
+  const p = map.nearest(a.x, a.z), R = p && nav.route({ x: p.x, y: p.y ?? 0, z: p.z }, meta); if (!R || R.length < 2) return null; const turn = (u, v) => Math.abs(Math.atan2(Math.sin(u - v), Math.cos(u - v))), to = (s, e) => { const q = point(R, s), w = point(R, e); return Math.atan2(w.x - q.x, w.z - q.z); };
+  for (const bend of [.3, .6, 1.1]) for (let s = 0; s <= 130 && s < R.at(-1).s - 60; s += 3) { const q = point(R, s), yaw = to(s, s + 14); if (turn(yaw, to(s + 14, s + 30)) > bend || Math.abs(q.y) > .3) continue; let ok = true; for (const f of [-3, 0, 4, 10]) for (const l of [-2.6, 2.6]) { const x = q.x + Math.sin(yaw) * f + Math.cos(yaw) * l, z = q.z + Math.cos(yaw) * f - Math.sin(yaw) * l; if (map.dist(x, z, 0) < 1.7 || map.height(x, z, 0) > .3) ok = false; } if (ok) return { x: q.x, y: 0, z: q.z, yaw }; }
+  return { ...p, y: p.y ?? 0, yaw: to(0, 24) };
 }
 function measure(p) { const out = []; let s = 0; for (const q of p) { const l = out.at(-1); if (l) { const d = Math.hypot(q.x - l.x, q.z - l.z); if (d < .5) continue; s += d; } out.push({ x: q.x, y: q.y ?? 0, z: q.z, s }); } return out; }
 // Dónde va el auto sobre la ruta: metros recorridos, separación y tramo

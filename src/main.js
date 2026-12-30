@@ -21,7 +21,7 @@ import { metrics } from './metrics.js';
 import { Items, KINDS } from './items.js';
 import { Duel } from './duel.js';
 import { Pickups } from './pickups.js';
-import { Nav, along, point } from './nav.js';
+import { Nav, along, point, salida } from './nav.js';
 import { CityChart } from './chart.js';
 import { Ranking } from './ranking.js';
 import { Scenes, Radio, before, after } from './scenes.js';
@@ -65,6 +65,7 @@ async function loadTrack() {
   try {
     const [m] = await Promise.all([world.setTrack(track, on), pickCar(carIdx, on)]);
     ground(m); car = new Car(CARS[carIdx], map, assistNow()); prog = new Progress(map, laps() ?? 3); for (const e of rivals.views.values()) e.drop(); rivals.views.clear(); toStart();
+    if (map.deep) way.nav = new Nav(map).ready();
     await world.compile();
     menuUi(); show('menu'); roomUi(); if (later) { later = false; return loadTrack(); } if (boot) { boot = false; invite(); } if (pending) { const m = pending; pending = null; go(m); }
   } catch (e) { console.error(e); $('loadText').textContent = 'No se pudo cargar la pista. Revisa la conexión y recarga la página.'; }
@@ -190,7 +191,8 @@ const duel = new Duel((to, m) => net.tell(to, m), {
 function challenge() {
   if (duel.st === 'asked') { duel.accept(); return; } if (!foe || duel.st !== 'idle' || !net.online) return;
   const p = map.nearest(car.x, car.z), far = GOALS.map((g, i) => [i, Math.hypot(g.x - p.x, g.z - p.z)]).filter(([i, d]) => i !== lastGoal && d > 260 && d < 1300).map(([i]) => i); lastGoal = far[Math.floor(Math.random() * far.length)];
-  duel.ask(foe.id, [p.x, p.z, p.yaw, p.y ?? 0].map((v) => Math.round(v * 100) / 100), lastGoal); sound.chime([7, 12]);
+  way.nav = way.nav?.map === map ? way.nav : new Nav(map); const q = salida(map, way.nav, car, GOALS[lastGoal]) ?? p; // de frente a la ruta
+  duel.ask(foe.id, [q.x, q.z, q.yaw, q.y ?? 0].map((v) => Math.round(v * 100) / 100), lastGoal); sound.chime([7, 12]);
 }
 $('duelYes').onclick = () => { challenge(); $('duelYes').blur(); }; $('duelNo').onclick = () => { duel.quit(); $('duelNo').blur(); };
 function duelUi() {
@@ -275,7 +277,7 @@ $('tripYes').onclick = () => { tripGo(); $('tripYes').blur(); }; $('tripNo').onc
 // Deja que la pantalla de carga alcance a dibujarse antes de un trabajo pesado
 const painted = () => new Promise((k) => { const t = setTimeout(k, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); k(); })); });
 // Dibuja los primeros cuadros detrás de la pantalla de carga: ahí se sube todo a la tarjeta gráfica
-async function prime() { for (let i = 0; i < 2; i++) { parked.next = crowd.next = 0; view.update(snap(), car, map, 0); camera(snap(), .016, car); crowd.update(.016, world, [], 0); parked.update(.016, world.camera, world.track?.cull); tanques.update(.016, world.camera, null, null); world.render(view.group.position); await painted(); } last = performance.now(); acc = 0; }
+async function prime() { if (map.deep) way.nav = new Nav(map).ready(); for (let i = 0; i < 2; i++) { parked.next = crowd.next = 0; view.update(snap(), car, map, 0); camera(snap(), .016, car); crowd.update(.016, world, [], 0); parked.update(.016, world.camera, world.track?.cull); tanques.update(.016, world.camera, null, null); world.render(view.group.position); await painted(); } last = performance.now(); acc = 0; }
 async function travel(T, spot, end = null) {
   if (trip.busy) return; trip.busy = true; trip.ask = null; $('trip').hidden = true; bank(score.finish('fin')); duel.quit(); duel.clear(); way.set(null); for (const d of document.querySelectorAll('dialog[open]')) d.close(); stopReplay(); input.clear();
   const old = track, keep = items ? [...items.on] : [], me = net.players[0]?.name ?? cleanName(store.get('name', '')); map0 = map; show('load'); $('loadBar').style.width = '4%'; $('loadText').textContent = T.link ? `Saliendo por ${/^(Puente|Alto)/.test(T.name) ? 'el' : 'la'} ${T.name}` : `Llegando a ${T.name}`; let got = 0; const all = SIZE[T.id];
