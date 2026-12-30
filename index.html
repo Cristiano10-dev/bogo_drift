@@ -21,7 +21,7 @@
 <main id="menu">
   <header>
     <h1 class="logo">Bogo Drift</h1>
-    <nav><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
+    <nav><a class="link" id="kofiTop" target="_blank" rel="noopener">Invítanos un tinto</a><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
   </header>
   <section class="car" aria-label="Auto">
     <h2 id="carName"></h2>
@@ -37,6 +37,7 @@
     <div id="room" hidden><p><span>Sala</span><b id="roomCode"></b><button id="copy">Invitar</button><button id="leave">Salir</button></p><ul id="people"></ul></div>
     <label class="who">Tu nombre<input id="cName" maxlength="14" autocomplete="nickname" placeholder="Piloto"></label>
     <div class="gos"><button id="go">Salir a pista</button><button id="online">Sala privada</button></div>
+    <a class="kofi" id="kofiMenu" target="_blank" rel="noopener" hidden></a>
     <p id="record"></p>
   </section>
 </main>
@@ -67,13 +68,14 @@
 <div id="trip" role="alertdialog" aria-labelledby="tripText" hidden><p id="tripText"></p><small id="tripNote"></small><div><button id="tripYes"></button><button id="tripNo"></button></div></div>
 <div id="escena"><div id="subs" role="status"><b id="subWho"></b><p id="subText"></p></div><button id="escSkip">Saltar</button></div>
 <div id="rep" role="status"><b>Repetición</b><p id="repText"></p><small>Toca o pulsa cualquier tecla para seguir</small></div>
+<div id="tanque" role="status" hidden><p id="tankText"></p><i><b id="tankBar"></b></i><small id="tankNote"></small><div><a class="kofi" id="kofiGas" target="_blank" rel="noopener"></a><button id="tankNo">Seguir rodando</button></div></div>
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
 <dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="respawn">Volver a la pista</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="rankBtn2">Ranking</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
 <dialog id="mapBox"><div class="top"><h2>Mapa de Bogo</h2><button id="mapClear">Quitar ruta</button><button class="close">Cerrar</button></div><div class="mapa"><canvas id="bigMap" aria-label="Mapa de la ciudad. También puedes elegir el lugar en la lista."></canvas><div><p id="mapNote" role="status"></p><ul id="places"></ul></div></div></dialog>
 <dialog id="rankBox"><h2>Ranking de duelos</h2><p id="rankMine"></p><table><thead><tr><th scope="col">Puesto</th><th scope="col">Piloto</th><th scope="col">Ganados</th><th scope="col">Perdidos</th></tr></thead><tbody id="rankRows"></tbody></table><p id="rankNote" class="fine" role="status"></p><div class="row"><button class="main" id="rankClose">Cerrar</button></div></dialog>
-<dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><p id="rTale" hidden></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div></dialog>
+<dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><p id="rTale" hidden></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div><a class="kofi" id="kofiEnd" target="_blank" rel="noopener"></a></dialog>
 <dialog id="carBox" class="wide"><div class="top"><h2>Elige tu auto</h2><button class="close">Cerrar</button></div><div id="cars"></div></dialog>
 <dialog id="buyBox"><h2 id="buyName"></h2><img id="buyImg" alt="" width="300" height="150"><dl id="buyStats"></dl><p id="buyNote" role="status"></p><div class="row"><button class="main" id="buyGo"></button><button id="buyNo">Volver</button></div></dialog>
 <dialog id="storyBox" class="wide"><div class="top"><h2>Historia</h2><button class="close">Cerrar</button></div><p id="storyNote"></p><div id="chapters"></div><h3 id="escH">Volver a ver</h3><div id="escenas"></div><div class="row"><button id="storyReset">Empezar de cero</button></div></dialog>

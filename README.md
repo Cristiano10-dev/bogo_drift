@@ -10,6 +10,11 @@ npm run dev
 `npm run build` genera `dist/`, que se puede subir a cualquier hosting estático. `npm test` prueba la física, el puntaje y las colisiones.
 
 
+
+## Estaciones «Tinto y Tanque»
+
+En Libre hay de 4 a 6 por ciudad (`src/estaciones.js`, y su modelo en `src/tanque.js`). Al detenerse en un puesto regalan turbo y drift x2, y desde ahí se puede apoyar el juego en [Ko-fi](https://ko-fi.com/bogodrift). Apoyar no da ventajas. El mismo enlace está en los menús y en los resultados de Historia y Carrera.
+
 ## Modo historia
 
 Seis años después de que Nico, tu hermano, subiera al Monte Sakura y no volviera, Don Chucho te entrega su Miata. Cada jefe vencido cuenta un pedazo de esa noche. Las escenas, la cámara y la radio están en `src/scenes.js`; el guion, en `tools/voces/guion.mjs`.

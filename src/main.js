@@ -12,6 +12,8 @@ import { Crowd } from './crowd.js';
 import { Replay } from './replay.js';
 import { Air } from './air.js';
 import { Parked } from './parked.js';
+import { Tanques } from './tanque.js';
+import { Pump, KOFI } from './estaciones.js';
 import { noZoom } from './zoom.js';
 import { metrics } from './metrics.js';
 import { Items, KINDS } from './items.js';
@@ -34,7 +36,7 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-'
 const story = new Story(store), tale = () => mode.id === 'story', carOf = (id) => CARS.findIndex((c) => c.id === id); let wasTale = false, jump = false;
 let items = null;
 const lite = matchMedia('(pointer:coarse)').matches;
-const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), sound = new Sound(), score = new DriftScore();
+const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), tanques = new Tanques(world.scene, quality), pump = new Pump(), sound = new Sound(), score = new DriftScore();
 // Los celulares sólo dejan sonar lo que nace en un toque: el audio se abre en el primero y se retoma si el sistema lo pausó
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (sound.ctx?.state !== 'running') sound.start(); }, true);
 let vozOn = store.get('voz', true) !== false; const sub = (who, text) => { $('subWho').textContent = who; $('subText').textContent = text; $('escena').classList.toggle('on', !!text); }, scenes = new Scenes({ world, crowd, sound, ui: sub, voice: () => vozOn }), radio = new Radio(sound, sub, () => vozOn);
@@ -66,7 +68,7 @@ async function loadTrack() {
 }
 // Lo que depende del mapa: ítems, público, minimapa, metas y ambiente
 const mark = () => { document.body.dataset.place = track.id; document.body.dataset.town = track.city ? 'on' : ''; world.ambience = ambNow(); };
-function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); parked.build(map); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
+function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); parked.build(map); tanques.build(map, world.ambience); pump.reset(); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
 async function pickCar(i, on) {
   carIdx = (i + CARS.length) % CARS.length; if (tale()) story.use(CARS[carIdx].id); else if (!cityOn()) store.set('car', CARS[carIdx].id); if (net.active && net.players[net.slot]?.car !== CARS[carIdx].id) net.setCar(CARS[carIdx].id); if (screen === 'menu') { menuUi(); roomUi(); }
   const v = await world.setCar(CARS[carIdx].id, on); view = v; if (car) { car.spec = CARS[carIdx]; }
@@ -83,7 +85,7 @@ function respawn() { bank(score.finish('fin')); if (map.deep) { place(map.neares
 // ---------- Garaje ----------
 const bestKey = () => `best-${track.id}`, best = () => store.get(bestKey(), { drift: 0, timed: 0 });
 function menuUi() {
-  const c = CARS[carIdx]; $('carName').textContent = c.name; $('modes').querySelectorAll('input').forEach((i) => { i.checked = i.value === mode.id; }); const azar = cityOn() && !fixed, T = tale(), own = T && info(c.id); document.body.dataset.mode = mode.id; $('carKind').innerHTML = T ? `Clase ${CLASSES[own.cls]} <u>Concesionario</u>` : azar ? 'Te tocó al azar <u>Elegir auto</u>' : `${carIdx + 1} de ${CARS.length} <u>Ver todos</u>`;
+  const c = CARS[carIdx]; $('carName').textContent = c.name; $('modes').querySelectorAll('input').forEach((i) => { i.checked = i.value === mode.id; }); const azar = cityOn() && !fixed, T = tale(), own = T && info(c.id); document.body.dataset.mode = mode.id; $('kofiMenu').hidden = !(T || mode.id === 'race'); $('carKind').innerHTML = T ? `Clase ${CLASSES[own.cls]} <u>Concesionario</u>` : azar ? 'Te tocó al azar <u>Elegir auto</u>' : `${carIdx + 1} de ${CARS.length} <u>Ver todos</u>`;
   $('autoBtn').innerHTML = `<img src="${thumb(c.id)}" alt="" width="54" height="27"><span>${azar ? 'Al azar' : c.name}<small>${azar ? 'Uno distinto cada vez que entras' : T ? `Clase ${CLASSES[own.cls]}. ${story.cars.length === 1 ? 'Tu único auto' : `Tienes ${story.cars.length} autos`}` : c.kind}</small></span><b>›</b>`; $('trackLab').textContent = T ? 'Carrera' : 'Lugar'; $('trackBtn').innerHTML = `${outline(track.line)}<span>${T ? story.at.title : track.name}<small>${T ? `${track.name}, ${story.at.laps === 1 ? '1 vuelta' : `${story.at.laps} vueltas`}` : track.place}</small></span><b>›</b>`; taleUi(); markCar();
   const B = bars(c);
   if (!$('stats').children.length) $('stats').innerHTML = B.map(([n]) => `<div><dt>${n}</dt><dd><i></i></dd></div>`).join('');
@@ -222,6 +224,16 @@ let far = []; // metros por la ruta desde donde está el auto
 function openMap() { if (screen !== 'play' || !map.deep || paused || $('mapBox').open) return; input.clear(); way.nav = way.nav?.map === map ? way.nav : new Nav(map); const o = { x: car.x, y: car.air ? map.height(car.x, car.z, car.y) : car.y, z: car.z }; const exits = map.link ? [] : map.portals.map((p) => ({ n: `Salida a ${CITIES.find((c) => c.id === p.to).name}`, x: p.x, z: p.z, y: 0 })); far = [...PLACES, ...exits].map((p) => [p, way.nav.route(o, p)?.at(-1).s ?? 0]); $('mapBox').querySelector('h2').textContent = `Mapa de ${track.name}`; $('mapBox').showModal(); chart.open({ map, car, items, way, city: (id) => CITIES.find((c) => c.id === id).name, players: () => [...net.remotes.values()].filter((r) => r.pos).map((r) => ({ x: r.pos.x, z: r.pos.z, n: r.name, c: colorOf(r.id) })) }); placesUi(); }
 $('mapBtn').onclick = () => { openMap(); $('mapBtn').blur(); }; $('mapClear').onclick = () => { way.set(null); chart.draw(); placesUi(); }; $('mapBox').addEventListener('keydown', (e) => { if (e.code === 'KeyM') { e.preventDefault(); e.stopPropagation(); $('mapBox').close(); } });
 
+// ---------- Estación «Tinto y Tanque»: turbo gratis al parar y la invitación a apoyar el juego ----------
+const TAZA = '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 14h23c0 13-4 19-11.5 19S5 27 5 14Z" fill="currentColor"/><path d="M28 17h3a5 5 0 0 1 0 10h-4" fill="none" stroke="currentColor" stroke-width="3"/><path class="vapor" d="M11 10c-2-3 2-4 0-7M17 10c-2-3 2-4 0-7M23 10c-2-3 2-4 0-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M16.5 28c-6-4-4-9 0-6 4-3 6 2 0 6Z" fill="#f0381b"/></svg>';
+for (const [id, t] of [['kofiMenu', 'Invítanos un tinto en Ko-fi'], ['kofiEnd', 'Invítanos un tinto en Ko-fi'], ['kofiGas', 'Invitar un tinto en Ko-fi']]) { $(id).href = KOFI; $(id).innerHTML = `${TAZA}<span>${t}</span>`; } $('kofiTop').href = KOFI;
+let tankHide = false; $('tankNo').onclick = () => { tankHide = true; $('tankNo').blur(); };
+function tankUi(dt) {
+  const on = screen === 'play' && !!map.stations?.length && !duel.racing && !trip.busy, e = on ? pump.step(dt, map.stations, car.x, car.y ?? 0, car.z, car.speed) : null; if (!on) { $('tanque').hidden = true; return; }
+  if (e === 'llega') { tankHide = false; sound.chime([7, 12]); } if (e === 'lleno') { items.on.set('turbo', 15); items.on.set('x2', Math.max(items.on.get('x2') ?? 0, 30)); sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .09); joyT = Math.max(joyT, 2.4); }
+  const s = pump.at; $('tanque').hidden = !s || tankHide || trip.ask; if (!s) return; const full = pump.done, t = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+  t('tankText', !full ? car.speed > 3.2 ? 'Frena para tanquear' : 'Tanqueando…' : 'Tanque lleno'); t('tankNote', full ? e === 'lleno' || items.has('turbo') ? 'Te regalamos turbo y drift x2. Si te gusta el juego, invítanos un tinto: con eso pagamos servidores y ciudades nuevas.' : 'Vuelve en un minuto por más turbo. Mientras tanto, ¿nos invitas un tinto?' : 'Tinto y Tanque: turbo gratis para todos'); $('tankBar').style.transform = `scaleX(${pump.ratio})`; $('tanque').classList.toggle('full', full);
+}
 // ---------- Viajes: en cada salida se pregunta y, si se acepta, se maneja hasta la otra ciudad ----------
 const trip = { ask: null, far: true, busy: false, no: null };
 function tripUi() {
@@ -312,7 +324,7 @@ function setupUi() {
   for (const [k] of PARTS) { const i = $('s-' + k); i.disabled = aid !== 'custom'; i.value = Math.round(v[k] * 100); $('v-' + k).textContent = `${i.value} %`; } if (car) car.assist = v;
 }
 const trio = (id, name, list, cur, cb) => { $(id).innerHTML = list.map((o) => `<label><input type="radio" name="${name}" value="${o.id}" ${o.id === cur ? 'checked' : ''}>${o.name}</label>`).join(''); $(id).onchange = (e) => { cb(e.target.value); setupUi(); }; };
-trio('assist', 'aid', AIDS, aid, (v) => { aid = v; store.set('aid', v); }); trio('amb', 'amb', AMBS, amb, (v) => { if (track.amb) store.set('amb-' + track.id, v); else { amb = v; store.set('amb', v); } world.light(track, v); dress(); air.dress(track, v); });
+trio('assist', 'aid', AIDS, aid, (v) => { aid = v; store.set('aid', v); }); trio('amb', 'amb', AMBS, amb, (v) => { if (track.amb) store.set('amb-' + track.id, v); else { amb = v; store.set('amb', v); } world.light(track, v); dress(); air.dress(track, v); tanques.light(v); });
 $('sliders').innerHTML = PARTS.map(([k, n, d]) => `<label for="s-${k}">${n}<span id="v-${k}"></span><small>${d}</small><input type="range" id="s-${k}" min="0" max="100" step="5"></label>`).join('');
 $('sliders').oninput = (e) => { custom = { ...custom, [e.target.id.slice(2)]: e.target.value / 100 }; store.set('custom', custom); setupUi(); };
 const ambNow = () => tale() ? story.at.amb : track.amb ? store.get('amb-' + track.id, track.amb) : amb;
@@ -446,7 +458,7 @@ const hud = {
     if (mode.laps) { t('clock', clockText(raceT)); const st = standings(); t('lap', `Puesto ${st.findIndex((e) => e.me) + 1} de ${st.length}. Vuelta ${Math.min(laps(), prog.lap)} de ${laps()}`); if (prog.off > 32 && !fin) { t('hint', `Te saliste del circuito. ${document.body.classList.contains('touch') ? 'Toca Pausa y Volver a la pista' : 'Pulsa R para volver'}.`); hintT = .5; } $('clock').parentElement.classList.remove('low'); } else t('lap', map.deep ? map.where(car.x, car.z, car.y) : '');
     if (mode.secs) { clock = Math.max(0, clock); t('clock', `${Math.floor(clock / 60)}:${String(Math.ceil(clock) % 60).padStart(2, '0')}`); $('clock').parentElement.classList.toggle('low', clock < 11); } else if (!mode.laps) t('clock', !net.city ? '' : !net.online ? 'Conectando…' : net.players.length > 1 ? `${net.players.length} en la ciudad` : 'En línea');
     t('count', hold > 0 ? String(Math.ceil(hold)) : ''); this.bt = (this.bt ?? 0) - dt; if (this.bt < 0) { this.bt = .25; board(); }
-    way.update(dt); duelUi(); tripUi(); if (items) { const F = [...items.on], ul = $('fx'); while (ul.children.length > F.length) ul.lastChild.remove(); F.forEach(([k, s], i) => { const li = ul.children[i] ?? ul.appendChild(document.createElement('li')), v = `${KINDS[k].name} ${Math.ceil(s)}`; if (li.textContent !== v) li.textContent = v; li.style.setProperty('--c', KINDS[k].color); li.style.setProperty('--p', s / KINDS[k].secs); }); }
+    way.update(dt); duelUi(); tripUi(); tankUi(dt); if (items) { const F = [...items.on], ul = $('fx'); while (ul.children.length > F.length) ul.lastChild.remove(); F.forEach(([k, s], i) => { const li = ul.children[i] ?? ul.appendChild(document.createElement('li')), v = `${KINDS[k].name} ${Math.ceil(s)}`; if (li.textContent !== v) li.textContent = v; li.style.setProperty('--c', KINDS[k].color); li.style.setProperty('--p', s / KINDS[k].secs); }); }
     hintT -= dt; $('hint').style.opacity = hintT > 0 ? 1 : 0; mini.draw();
   },
 };
@@ -469,6 +481,7 @@ const mini = {
   around() {
     const g = $('mini').getContext('2d'), [cx, cy] = this.f(car.x, car.z), dot = (x, z, r, col, edge) => { let [u, v] = this.f(x, z); u -= cx; v -= cy; const m = Math.max(Math.abs(u), Math.abs(v)); if (m > 100) { if (!edge) return; u *= 100 / m; v *= 100 / m; } g.beginPath(); g.arc(110 + u, 110 + v, r, 0, 7); g.fillStyle = col; g.fill(); if (r > 4) { g.lineWidth = 2.5; g.strokeStyle = '#14181d'; g.stroke(); } };
     g.save(); g.clearRect(0, 0, 220, 220); g.beginPath(); g.roundRect(0, 0, 220, 220, 18); g.clip(); g.fillStyle = '#14181dd9'; g.fillRect(0, 0, 220, 220); g.drawImage(this.bg, 110 - cx, 110 - cy); if (way.path) { g.beginPath(); const p = this.f(car.x, car.z); g.moveTo(110, 110); for (const q of way.path) if (q.s > way.pos.s) { const [u, v] = this.f(q.x, q.z); g.lineTo(110 + u - p[0], 110 + v - p[1]); } g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#1b6fff'; g.stroke(); }
+    for (const s of map.stations ?? []) dot(s.x, s.z, 6, '#ff8a3c');
     for (const i of items.list) if (i.off <= 0) dot(i.x, i.z, 3.4, KINDS[i.k].color === '#ffffff' ? '#e24fa0' : KINDS[i.k].color); if (way.goal) dot(way.goal.x, way.goal.z, 10, '#f0381b', 1); for (const r of net.remotes.values()) if (r.pos) dot(r.pos.x, r.pos.z, 6.5, colorOf(r.id), 1);
     g.translate(110, 110); g.rotate(-car.yaw); g.beginPath(); g.moveTo(0, 13); g.lineTo(8, -8); g.lineTo(-8, -8); g.closePath(); g.fillStyle = '#f0381b'; g.strokeStyle = '#14181d'; g.lineWidth = 3; g.stroke(); g.fill(); g.restore();
   },
@@ -580,7 +593,7 @@ function frame(now) {
   if (shot?.done) stopReplay();
   if (live || screen === 'play' && net.active) { fx.update(rt, world.renderer.domElement.height); hud.update(dt); world.adapt(ms); }
   pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (scenes.on) scenes.frame(dt); else if (!paused || net.active) camera(Q, dt, E);
-  if (tale() && live && !fin) { const T = now / 1000; if (hold <= 0 && !radio.at.salida) radio.say('salida', T); radio.update(T, standings().findIndex((q) => q.me) + 1, prog.lap, laps()); } else if (radio.off && now / 1000 > radio.off) { radio.off = 0; sub('', ''); } rivals.tags(); parked.update(dt, world.camera, world.track?.cull); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
+  if (tale() && live && !fin) { const T = now / 1000; if (hold <= 0 && !radio.at.salida) radio.say('salida', T); radio.update(T, standings().findIndex((q) => q.me) + 1, prog.lap, laps()); } else if (radio.off && now / 1000 > radio.off) { radio.off = 0; sub('', ''); } rivals.tags(); parked.update(dt, world.camera, world.track?.cull); tanques.update(Math.min(dt, .05), world.camera); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
 }
-window.bogo = { scenes, radio, story, crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
+window.bogo = { pump, tanques, scenes, radio, story, crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
 carIdx = cityCar(); setCam([0, 1, 2, 3].includes(store.get('cam')) ? store.get('cam') : 0); requestAnimationFrame(frame); loadTrack();

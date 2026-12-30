@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { K } from './plan.js';
 import { Ragdolls } from './ragdoll.js';
+import { crew } from './estaciones.js';
 import { loadPeople, skeleton, CLIPS, FRAMES } from './people.js';
 
 const CELL = 40, SHOW = 620, FARV = 150, BAY = 3.25, rnd = (s) => () => (s = s * 16807 % 2147483647) / 2147483647;
@@ -25,6 +26,7 @@ export function people(map) {
     if (!/^f_/.test(s.k ?? '') || s.t !== 'box' || s.y1 < 8) { if (s.k === 'casa' && s.y1 > 6.4) for (const [dx, dz, len, yaw] of [[0, 1, s.hx, 0], [0, -1, s.hx, Math.PI], [1, 0, s.hz, Math.PI / 2], [-1, 0, s.hz, -Math.PI / 2]]) for (let i = -len + 2.6 * K; i < len - 1.6 * K; i += 3.7 * K) if (R() < .5 && s.det !== 2 && !(s.front && dz !== 1)) { const [X, Z] = turnS(s, s.x + dx * (s.hx + .32) + (dz ? i : 0), s.z + dz * (s.hz + .32) + (dx ? i : 0)); add(X, 3.55, Z, yaw + (s.a ?? 0) + (R() - .5) * .7, 1); } continue; }
     if (s.det === 2) continue; const bay = s.k === 'f_vidrio' ? 3.5 : BAY; for (const [dx, dz, len, yaw, st] of [[0, 1, s.hx, 0, -1], [0, -1, s.hx, Math.PI, 1], [1, 0, s.hz, Math.PI / 2, 1], [-1, 0, s.hz, -Math.PI / 2, -1]]) { const n = Math.floor(2 * len / bay), m = Math.min(6, Math.floor(s.y1 / bay)); for (let j = 1; j < m; j++) for (let i = 0; i < n; i++) { if (R() > .38 - j * .03) continue; const o = st * (len - (i + .5) * bay); const [X, Z] = turnS(s, s.x + dx * (s.hx + .24) + (dz ? o + (R() - .5) : 0), s.z + dz * (s.hz + .24) + (dx ? o + (R() - .5) : 0)); add(X, (j + .5) * bay - 1.95, Z, yaw + (s.a ?? 0) + (R() - .5) * .9, 1); } }
   }
+  for (const s of map.stations ?? []) for (const q of crew(s)) { add(q.x, 0, q.z, q.yaw); out.at(-1).m = q.m; }
   return out;
 }
 const TINT = ['#c8332c', '#e9e4d8', '#2a5fb8', '#e0a62a', '#2b2f36', '#2f8f5d', '#d9708f', '#6b4db0', '#d8702a', '#4f9fbe', '#8d949c', '#7a5a3c'].map((c) => new THREE.Color(c)), NEARD = [20, 62], SPEED = [.24, .22, .25, 1.05, 1.1, .95, .9, .42, .2];
@@ -50,7 +52,7 @@ export class Crowd {
     this.sets = D.gente.map((L) => L.map((m) => { const g = new THREE.InstancedBufferGeometry(), at = (k, w) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(SHOW * w), w).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); return a; }; for (const k of ['position', 'normal', 'uv', 'hue', 'color']) g.setAttribute(k, m[k]); g.setIndex(m.index); const o = { ipos: at('ipos', 4), info: at('info', 4), tint: at('tint', 3), L: [], g }; g.instanceCount = 0; o.mesh = new THREE.Mesh(g, mat); o.mesh.frustumCulled = false; this.group.add(o.mesh); return o; })); this.next = 0; if (this.cells) this.group.visible = true;
   }
   build(map) {
-    this.map = map; this.rag.clear(); this.cells = null; this.group.visible = false; if (!map?.deep) return; const L = this.all = people(map); this.cells = new Map(); for (const p of L) { p.m = Math.floor(p.s * 9973) % 12; p.calm = p.w ? p.s < .5 ? 0 : 1 : [0, 0, 1, 2, 2][Math.floor(p.s * 613) % 5]; p.joy = p.w ? 3 : [3, 4, 5, 2, 4][Math.floor(p.s * 811) % 5]; const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; this.cells.has(k) ? this.cells.get(k).push(p) : this.cells.set(k, [p]); } this.near = []; this.next = 0; this.group.visible = !!this.sets;
+    this.map = map; this.rag.clear(); this.cells = null; this.group.visible = false; if (!map?.deep) return; const L = this.all = people(map); this.cells = new Map(); for (const p of L) { p.m ??= Math.floor(p.s * 9973) % 12; p.calm = p.w ? p.s < .5 ? 0 : 1 : [0, 0, 1, 2, 2][Math.floor(p.s * 613) % 5]; p.joy = p.w || p.m === 5 && map.stations ? 3 : [3, 4, 5, 2, 4][Math.floor(p.s * 811) % 5]; const k = `${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`; this.cells.has(k) ? this.cells.get(k).push(p) : this.cells.set(k, [p]); } this.near = []; this.next = 0; this.group.visible = !!this.sets;
   }
   // Actores de una escena: { m: modelo, clip, tint, x, y, z, yaw, t }. Con null se bajan del escenario
   stage(L, world) {

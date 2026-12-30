@@ -8,6 +8,7 @@ import tokio from './cities/tokio.js';
 import losangeles from './cities/losangeles.js';
 import dubai from './cities/dubai.js';
 import { LINKS } from './cities/links.js';
+import { stations, blocks } from './estaciones.js';
 export { K, FLOOR, sd };
 
 export const LIM = grow(BASE_LIM), DEFS = Object.fromEntries([bogo, medellin, tokio, losangeles, dubai, ...LINKS].map((d) => [d.id, d]));
@@ -21,6 +22,7 @@ export class CityMap {
     if (D.link) { // dos explanadas: por cada una se llega a una ciudad
       const e = [[H[0], hill.pads[0], 1], [H.at(-1), hill.pads[1], -1]]; this.portals = e.map(([p, q], i) => ({ to: D.ends[i], x: q.x, z: q.z, y: q.y, end: i, arrive: 1 })); this.starts = e.map(([, , s], i) => { const p = H[i ? H.length - 9 : 8]; return { x: p.x, z: p.z, y: p.y, yaw: p.yaw + (s < 0 ? Math.PI : 0) }; }); this.spawns = this.starts; this.places = this.goals = [];
     }
+    this.stations = stations(id); for (const s of this.stations) { this.solids.push(...blocks(s)); this.places.push({ n: s.n, x: s.x + Math.sin(s.yaw) * 6.1, z: s.z + Math.cos(s.yaw) * 6.1, y: 0, gas: 1 }); }
     const xs = H.map((p) => p.x), zs = H.map((p) => p.z); const Q = this.lim; this.box = { x0: Math.min(...xs, Q ? Q.x0 - 27 : 1e9) - (D.link ? 90 : 0), x1: Math.max(...xs) + 90, z0: Math.min(...zs, Q ? Q.z0 - 27 : 1e9) - 60, z1: Math.max(...zs, Q ? Q.z1 - 30 : -1e9) + 60 };
     this.cells = new Map(); this.dcells = new Map();
     const put = (M, a, b, c, d, o) => { for (let i = Math.floor(a / CELL); i <= Math.floor(c / CELL); i++) for (let j = Math.floor(b / CELL); j <= Math.floor(d / CELL); j++) { const k = key(i, j); M.has(k) ? M.get(k).push(o) : M.set(k, [o]); } };
