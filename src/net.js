@@ -119,7 +119,7 @@ export class Net {
   sign() { const r = this.on.row(); if (this.city && r[2] + r[3]) for (const h of this.hubs) h.publish(`${TABLE}/${r[0]}`, { row: r }, true); }
   // Trae la tabla sin entrar a la ciudad
   async peek() { await Promise.all(RELAYS.map(async (u) => { try { const r = await relay(u, `${TABLE}/+`, { topic: `${TABLE}-x`, msg: 0 }, (m) => m?.row && this.on.rows([m.row]), () => {}); await new Promise((k) => setTimeout(k, 2500)); r.close(); } catch { /* sin este relevo */ } })); }
-  #hello() { const p = this.players[0], r = this.on.row(); this.said = performance.now(); this.#cast({ n: p.name, c: p.car, r: [r[0], r[2], r[3]] }); }
+  #hello() { const p = this.players[0], r = this.on.row(); this.said = performance.now(); this.#cast({ n: p.name, c: p.car, r: [r[0], r[2], r[3]], x: this.on.look?.() }); }
   // El mismo estado llega por cada relevo: sólo sirve el primero
   #again(x) { const q = /^\{"i":"(c[0-9a-f]{16})","s":\[(\d+)/.exec(x); if (!q) return false; const r = this.remotes.get(q[1]); if (!r || +q[2] > (r.buf.at(-1)?.seq ?? -1)) return false; r.seen = performance.now(); return true; }
   #heard(m) {
@@ -127,8 +127,8 @@ export class Net {
     const id = m?.i; if (typeof id !== 'string' || !okId(id) || id === this.me) return; const p = this.players.find((q) => q.id === id), now = performance.now();
     if (m.bye) { if (p) this.#left(id); return; }
     if (m.c !== undefined) {
-      const name = cleanName(m.n), car = okCar(m.c); if (Array.isArray(m.r) && (p || this.players.length <= CROWD)) { this.on.rows([[m.r[0], name, m.r[1], m.r[2]]]); if (p) p.pid = m.r[0]; } if (p && p.name === name && p.car === car) { this.remotes.get(id).seen = now; return; } if (!p && this.players.length > CROWD) return;
-      if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car, pid: Array.isArray(m.r) ? m.r[0] : null }); this.on.met(id); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
+      const name = cleanName(m.n), car = okCar(m.c); if (Array.isArray(m.r) && (p || this.players.length <= CROWD)) { this.on.rows([[m.r[0], name, m.r[1], m.r[2]]]); if (p) p.pid = m.r[0]; } if (p) p.look = m.x; if (p && p.name === name && p.car === car) { this.remotes.get(id).seen = now; return; } if (!p && this.players.length > CROWD) return;
+      if (p) Object.assign(p, { name, car }); else { this.players.push({ id, name, car, pid: Array.isArray(m.r) ? m.r[0] : null, look: m.x }); this.on.met(id); if (now - this.said > 700) this.#hello(); } this.#remotes(); this.remotes.get(id).seen = now; this.on.room(); return;
     }
     if (m.to !== undefined) { if (m.to === this.me && p) this.on.direct(id, m.k); return; }
     if (m.m !== undefined) { if (p) this.on.chat(p, m.m, m.q); return; }

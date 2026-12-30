@@ -10,7 +10,7 @@ import { STEP } from '../src/physics.js';
 
 const box = (d = {}) => ({ d, get(k, v) { return this.d[k] ?? v; }, set(k, v) { this.d[k] = JSON.parse(JSON.stringify(v)); } });
 test('todos los autos tienen clase y el precio sube con el rendimiento', () => {
-  assert.equal(CLASSES.reduce((s, _, k) => s + inClass(k).length, 0), CARS.length); const L = CARS.map((c) => info(c.id)).sort((a, b) => a.rating - b.rating); for (let i = 1; i < L.length; i++) assert.ok(L[i].price >= L[i - 1].price && L[i].cls >= L[i - 1].cls); CLASSES.forEach((_, k) => assert.ok(inClass(k).length >= 5)); assert.equal(info(START).cls, 0);
+  assert.equal(CLASSES.reduce((s, _, k) => s + inClass(k).length, 0), CARS.filter((c) => !c.leg).length); const L = CARS.filter((c) => !c.leg).map((c) => info(c.id)).sort((a, b) => a.rating - b.rating); for (let i = 1; i < L.length; i++) assert.ok(L[i].price >= L[i - 1].price && L[i].cls >= L[i - 1].cls); CLASSES.forEach((_, k) => assert.ok(inClass(k).length >= 5)); assert.equal(info(START).cls, 0);
 });
 test('carreras: pistas que existen, rivales de la clase y premios crecientes', () => {
   assert.equal(RACES.length, 20); let last = 0; for (const r of RACES) { assert.ok(TRACKS.some((t) => t.id === r.track)); assert.equal(TRACKS.find((t) => t.id === r.track).laps ?? r.laps, r.laps, r.id); assert.equal(new Set(r.cars).size, 3); for (const c of r.cars) assert.equal(info(c).cls, r.ch, `${r.id} ${c}`); if (r.i) assert.ok(r.prize > last); last = r.prize; }

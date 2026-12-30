@@ -12,6 +12,8 @@ import { Crowd } from './crowd.js';
 import { Replay } from './replay.js';
 import { Air } from './air.js';
 import { Parked } from './parked.js';
+import { Retos, LEYENDAS, TURNOS, HUMOS, NEONES, TITULOS, premios, aspecto, falta, avance } from './retos.js';
+import { Neones, neonDe, humoDe, colorDe } from './neon.js';
 import { Letreros } from './letrero.js';
 import { Tanques } from './tanque.js';
 import { Pump, KOFI } from './estaciones.js';
@@ -36,7 +38,10 @@ const RAD = 180 / Math.PI, MODES = [{ id: 'free', name: 'Libre', note: 'Ciudad B
 const laps = () => tale() ? story.at.laps : track.laps ?? mode.laps; // los circuitos largos se corren a una vuelta
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('bogo-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('bogo-' + k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } } };
 
-const story = new Story(store), tale = () => mode.id === 'story', carOf = (id) => CARS.findIndex((c) => c.id === id); let wasTale = false, jump = false;
+const story = new Story(store), tale = () => mode.id === 'story', carOf = (id) => CARS.findIndex((c) => c.id === id); const retos = new Retos(store, {
+  meta: (m) => { news(`Meta cumplida: ${m.t}. +300 de experiencia`, 'hot'); sound.chime([0, 4, 7, 12], 'triangle', .2, .1); },
+  gana: (p) => premioUi(p), sube: (n, L) => { news(`Subiste al nivel ${n}${L.length ? `. Ganaste: ${L.map((q) => q.t).join(', ')}` : ''}`, 'hot'); sound.chime([7, 12, 16, 19], 'triangle', .2, .1); retoUi(); }, turno: () => { retoUi(); if (screen === 'play') news(`Empezó el reto ${TURNOS[retos.t.k].de}: ganas ${CARS[carOf(retos.auto)].name}`, 'hot'); },
+}); let wasTale = false, jump = false;
 let items = null;
 const lite = matchMedia('(pointer:coarse)').matches;
 const quality = store.get('gfx', lite ? 1 : 2), world = new World($('view'), lite, quality), fx = new Fx(world.scene), pickups = new Pickups(world.scene), crowd = new Crowd(world.scene, !quality), replay = new Replay(), air = new Air(world.scene, quality), parked = new Parked(world.scene, world), tanques = new Tanques(world.scene, quality), letreros = new Letreros(world.scene), pump = new Pump(), sound = new Sound(), score = new DriftScore();
@@ -48,23 +53,23 @@ tanques.prep = (g) => world.ready(g); parked.load().catch((e) => console.error('
 world.fixed = store.get('gfx', null) !== null; { const k = 'nivel' + quality + (world.fixed ? 'f' : ''); world.step(store.get(k, 0)); world.onStep = (n) => store.set(k, n); } world.onSlow = () => news('Tu equipo va justo. Puedes bajar Gráficos en Ayuda de drift', 'bad');
 // El modo libre es la ciudad: siempre se empieza ahí, con un auto al azar. Las demás pistas quedan para 90 seg, carrera y salas privadas
 let pista = TRACKS.find((t) => t.id === store.get('track')) ?? TRACKS[0], track = CITY, mode = MODES[0], carIdx = 0;
-const cityOn = () => mode.id === 'free' && (!net.active || net.city), ownCar = () => Math.max(0, CARS.findIndex((c) => c.id === store.get('car')));
-let fixed = store.get('cityCar', null); if (!CARS.some((c) => c.id === fixed)) fixed = null; // auto elegido para la ciudad; null = al azar en cada entrada
+const cityOn = () => mode.id === 'free' && (!net.active || net.city), ownCar = () => Math.max(0, CARS.findIndex((c) => c.id === store.get('car') && retos.tiene(c.id)));
+let fixed = store.get('cityCar', null); if (!CARS.some((c) => c.id === fixed) || !retos.tiene(fixed)) fixed = null; // auto elegido para la ciudad; null = al azar en cada entrada
 const cityCar = () => fixed ? CARS.findIndex((c) => c.id === fixed) : luck();
-const luck = () => { let i; do i = Math.floor(Math.random() * CARS.length); while (i === carIdx || lite && SIZE[CARS[i].id] > 2.2e6); return i; };
+const luck = () => { let i; do i = Math.floor(Math.random() * CARS.length); while (i === carIdx || !retos.tiene(CARS[i].id) || lite && SIZE[CARS[i].id] > 2.2e6); return i; };
 let screen = 'load', paused = false, map, car, view, clock = 0, camMode = 0, hintT = 0, over = false, hold = 0, endAt = 0, boot = true;
 const COLORS = ['#f0381b', '#3f8cff', '#ffc21a', '#35c46a', '#c46bff', '#ff8a3c', '#38d0d6', '#ff6fa8'], IDLE = { steer: 0, throttle: 0, brake: 0, hand: 0 };
 const tint = new THREE.Color(), dust = new THREE.Color();
 const show = (s) => { screen = s; document.body.dataset.screen = s; };
 
 // ---------- Carga ----------
-const SIZE = { chaser: 1.46e6, r33: 1.04e6, evo3: 0.20e6, evox: 0.52e6, eclipse: 0.99e6, a90p: 0.55e6, a90: 4.52e6, r35n: 1.96e6, datsun240k: 1.09e6, civicr: 1.85e6, civic22: 0.72e6, g80: 4.53e6, m4comp: 5.92e6, m340: 2.31e6, boss302: 2.17e6, mustang: 1.75e6, zl1: 0.96e6, camaross: 0.79e6, chal70: 2.80e6, c8w: 1.69e6, c4s: 1.10e6, lp700: 1.00e6, losangeles: 7.48e6, dubai: 7.34e6, desierto: 1.29e6, pacifico: .73e6, oriente: .73e6, bogo: 11.38e6, medellin: 11.82e6, cali: 9.87e6, linea: 1.44e6, valle: 1.44e6, tokio: 10.92e6, andes: 1.43e6, mar: .73e6, regreso: .73e6, cougar: 7.63e6, uluru: 3.46e6, sakura: 5.81e6, puerto: 3.67e6, nevado: 3.14e6, ciudad: 1.64e6, canon: 1.59e6, bosque: 2.65e6, monalisa: 1.74e6, ae86: 2.86e6, jzx100: 0.62e6, s15: 3.22e6, supra: 3.18e6, supra_tuned: 1.83e6, supra_ff: 0.57e6, r34: 0.77e6, rx7: 0.69e6, fc: 0.55e6, s14: 0.18e6, p930: 0.54e6, nsx: 0.59e6, mx5: 0.39e6, civic: 1.38e6, wrx: 0.20e6, challenger: 0.81e6, cedric: 0.52e6, e30: 1.30e6, e30s: 1.25e6, e36s: 1.62e6, e34: 0.72e6, e39: 0.92e6, e92: 1.75e6, f22: 1.75e6, m4: 1.38e6, g82: 1.17e6, m4csl: 1.00e6, evo6: 1.33e6, rwb: 2.10e6, camaro: 1.22e6, gt500: 1.07e6, charger: 2.73e6, f40: 0.76e6, c8: 1.95e6, r34v: 1.30e6, satsuma: 2.39e6 };
+const SIZE = { one1: 1.73e6, noire: 1.26e6, centenario: 1.38e6, svj: 0.78e6, sian: 2.68e6, p1gtr: 1.68e6, countach: 0.79e6, demon: 0.88e6, delta: 3.55e6, evo190: 1.13e6, sx180: 2.75e6, sl300: 0.48e6, chaser: 1.46e6, r33: 1.04e6, evo3: 0.20e6, evox: 0.52e6, eclipse: 0.99e6, a90p: 0.55e6, a90: 4.52e6, r35n: 1.96e6, datsun240k: 1.09e6, civicr: 1.85e6, civic22: 0.72e6, g80: 4.53e6, m4comp: 5.92e6, m340: 2.31e6, boss302: 2.17e6, mustang: 1.75e6, zl1: 0.96e6, camaross: 0.79e6, chal70: 2.80e6, c8w: 1.69e6, c4s: 1.10e6, lp700: 1.00e6, losangeles: 7.48e6, dubai: 7.34e6, desierto: 1.29e6, pacifico: .73e6, oriente: .73e6, bogo: 11.38e6, medellin: 11.82e6, cali: 9.87e6, linea: 1.44e6, valle: 1.44e6, tokio: 10.92e6, andes: 1.43e6, mar: .73e6, regreso: .73e6, cougar: 7.63e6, uluru: 3.46e6, sakura: 5.81e6, puerto: 3.67e6, nevado: 3.14e6, ciudad: 1.64e6, canon: 1.59e6, bosque: 2.65e6, monalisa: 1.74e6, ae86: 2.86e6, jzx100: 0.62e6, s15: 3.22e6, supra: 3.18e6, supra_tuned: 1.83e6, supra_ff: 0.57e6, r34: 0.77e6, rx7: 0.69e6, fc: 0.55e6, s14: 0.18e6, p930: 0.54e6, nsx: 0.59e6, mx5: 0.39e6, civic: 1.38e6, wrx: 0.20e6, challenger: 0.81e6, cedric: 0.52e6, e30: 1.30e6, e30s: 1.25e6, e36s: 1.62e6, e34: 0.72e6, e39: 0.92e6, e92: 1.75e6, f22: 1.75e6, m4: 1.38e6, g82: 1.17e6, m4csl: 1.00e6, evo6: 1.33e6, rwb: 2.10e6, camaro: 1.22e6, gt500: 1.07e6, charger: 2.73e6, f40: 0.76e6, c8: 1.95e6, r34v: 1.30e6, satsuma: 2.39e6 };
 async function loadTrack() {
   show('load'); $('loadText').textContent = track.city ? `Entrando a ${track.name}` : `Cargando ${track.name}`; mark();
   let got = 0; const all = SIZE[track.id] + SIZE[CARS[carIdx].id], on = (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; };
   try {
     const [m] = await Promise.all([world.setTrack(track, on), pickCar(carIdx, on)]);
-    ground(m); car = new Car(CARS[carIdx], map, assistNow()); prog = new Progress(map, laps() ?? 3); for (const e of rivals.views.values()) e.drop(); rivals.views.clear(); toStart();
+    ground(m); car = new Car(specNow(), map, assistNow()); prog = new Progress(map, laps() ?? 3); for (const e of rivals.views.values()) e.drop(); rivals.views.clear(); toStart();
     if (map.deep) way.nav = new Nav(map).ready();
     await world.compile();
     menuUi(); show('menu'); roomUi(); if (later) { later = false; return loadTrack(); } if (boot) { boot = false; invite(); } if (pending) { const m = pending; pending = null; go(m); }
@@ -73,9 +78,10 @@ async function loadTrack() {
 // Lo que depende del mapa: ítems, público, minimapa, metas y ambiente
 const mark = () => { document.body.dataset.place = track.id; document.body.dataset.town = track.city ? 'on' : ''; world.ambience = ambNow(); };
 function ground(m) { map = m; items = map.items ? new Items(map.items) : null; pickups.build(items); crowd.build(map); parked.build(map); tanques.build(map, world.ambience); letreros.build(map, world.ambience); pump.reset(); replay.clear(); dress(); air.dress(track, world.ambience); fx.clear(); GOALS.splice(0, GOALS.length, ...(map.goals ?? [])); PLACES.splice(0, PLACES.length, ...(map.places ?? [])); mini.build(); setupUi(); }
+const specNow = () => retos.spec(CARS[carIdx]); // un legendario repetido llega mejorado
 async function pickCar(i, on) {
   carIdx = (i + CARS.length) % CARS.length; if (tale()) story.use(CARS[carIdx].id); else if (!cityOn()) store.set('car', CARS[carIdx].id); if (net.active && net.players[net.slot]?.car !== CARS[carIdx].id) net.setCar(CARS[carIdx].id); if (screen === 'menu') { menuUi(); roomUi(); }
-  const v = await world.setCar(CARS[carIdx].id, on); view = v; if (car) { car.spec = CARS[carIdx]; }
+  const v = await world.setCar(CARS[carIdx].id, on); view = v; if (car) { car.spec = specNow(); }
 }
 const place = (n) => { replay.clear(); repAsk = null; car.reset(n.x, n.z, n.yaw, n.y); prev = snap(); view?.fx.last.fill(null); camPos = null; for (const r of net.remotes.values()) r.touch = {}; };
 const shift = (n, o) => ({ x: n.x + Math.cos(n.yaw) * o, z: n.z - Math.sin(n.yaw) * o, yaw: n.yaw });
@@ -89,9 +95,9 @@ function respawn() { bank(score.finish('fin')); if (map.deep) { place(map.neares
 // ---------- Garaje ----------
 const bestKey = () => `best-${track.id}`, best = () => store.get(bestKey(), { drift: 0, timed: 0 });
 function menuUi() {
-  const c = CARS[carIdx]; $('carName').textContent = c.name; $('modes').querySelectorAll('input').forEach((i) => { i.checked = i.value === mode.id; }); const azar = cityOn() && !fixed, T = tale(), own = T && info(c.id); document.body.dataset.mode = mode.id; $('carKind').innerHTML = T ? `Clase ${CLASSES[own.cls]} <u>Concesionario</u>` : azar ? 'Te tocó al azar <u>Elegir auto</u>' : `${carIdx + 1} de ${CARS.length} <u>Ver todos</u>`;
+  const c = CARS[carIdx]; $('carName').textContent = c.name + (retos.nv(c.id) > 1 ? ' ' + 'I'.repeat(retos.nv(c.id)) : ''); retoUi(); $('modes').querySelectorAll('input').forEach((i) => { i.checked = i.value === mode.id; }); const azar = cityOn() && !fixed, T = tale(), own = T && info(c.id); document.body.dataset.mode = mode.id; $('carKind').innerHTML = T ? `Clase ${CLASSES[own.cls]} <u>Concesionario</u>` : azar ? 'Te tocó al azar <u>Elegir auto</u>' : `${c.leg ? 'Legendario' : `${carIdx + 1} de ${CARS.length - LEYENDAS.length}`} <u>Ver todos</u>`;
   $('autoBtn').innerHTML = `<img src="${thumb(c.id)}" alt="" width="54" height="27"><span>${azar ? 'Al azar' : c.name}<small>${azar ? 'Uno distinto cada vez que entras' : T ? `Clase ${CLASSES[own.cls]}. ${story.cars.length === 1 ? 'Tu único auto' : `Tienes ${story.cars.length} autos`}` : c.kind}</small></span><b>›</b>`; $('trackLab').textContent = T ? 'Carrera' : 'Lugar'; $('trackBtn').innerHTML = `${outline(track.line)}<span>${T ? story.at.title : track.name}<small>${T ? `${track.name}, ${story.at.laps === 1 ? '1 vuelta' : `${story.at.laps} vueltas`}` : track.place}</small></span><b>›</b>`; taleUi(); markCar();
-  const B = bars(c);
+  const B = bars(specNow());
   if (!$('stats').children.length) $('stats').innerHTML = B.map(([n]) => `<div><dt>${n}</dt><dd><i></i></dd></div>`).join('');
   $('stats').querySelectorAll('i').forEach((e, i) => { e.style.width = clamp(B[i][1], .08, 1) * 100 + '%'; });
   const b = best(); $('record').textContent = T ? '' : b.drift ? `Mejor drift aquí: ${fmt(b.drift)}${b.timed ? `. Mejor en 90 segundos: ${fmt(b.timed)}` : ''}${b.race ? `. Mejor carrera: ${clockText(b.race)}` : ''}` : 'Todavía no tienes récord en esta pista.';
@@ -109,14 +115,43 @@ function goTo(room) {
 radios($('modes'), 'mode', MODES, mode, (m) => { mode = m; if (net.host) net.setup(pista.id, mode.id); goTo(); roomUi(); });
 // Lo que la persona elige a mano vale en todos los modos; «Al azar» en la ciudad sortea en cada entrada
 function choose(i) { i = (i + CARS.length) % CARS.length; if (cityOn()) { fixed = CARS[i].id; store.set('cityCar', fixed); store.set('car', fixed); } pickCar(i); }
-const step = (d) => { if (!tale()) { choose(carIdx + d); return; } const L = story.cars; if (L.length < 2) { openCars(); return; } pickCar(carOf(L[(L.indexOf(story.car) + d + L.length) % L.length])); };
+const step = (d) => { if (!tale()) { let i = carIdx; do i = (i + d + CARS.length) % CARS.length; while (!retos.tiene(CARS[i].id)); choose(i); return; } const L = story.cars; if (L.length < 2) { openCars(); return; } pickCar(carOf(L[(L.indexOf(story.car) + d + L.length) % L.length])); };
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
 // Selectores con miniatura
-const openCars = () => { carsUi(); markCar(); $('carBox').showModal(); $('cars').querySelector('.on')?.scrollIntoView({ block: 'center' }); }, allCars = '<button type="button" data-id=""><i class="dado" aria-hidden="true">?</i><span>Al azar<small>Que decida la suerte</small></span></button>' + CARS.map((c) => `<button type="button" data-id="${c.id}"><img src="${thumb(c.id)}" alt="" loading="lazy" width="300" height="150"><span>${c.name}<small>${c.kind}</small></span></button>`).join('');
-$('cars').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (tale()) { if (story.owns(b.dataset.id)) { $('carBox').close(); pickCar(carOf(b.dataset.id)); } else openBuy(b.dataset.id); return; } $('carBox').close(); if (b.dataset.id) choose(CARS.findIndex((c) => c.id === b.dataset.id)); else { if (cityOn()) { fixed = null; store.set('cityCar', null); } pickCar(luck()); } };
+const openCars = () => { carsUi(); markCar(); $('carBox').showModal(); $('cars').querySelector('.on')?.scrollIntoView({ block: 'center' }); }, allCars = () => '<button type="button" data-id=""><i class="dado" aria-hidden="true">?</i><span>Al azar<small>Que decida la suerte</small></span></button>' + `<h3>Legendarios<small>Se ganan en los retos de la mañana, la tarde y la noche. Tienes ${Object.keys(retos.mios).length} de ${LEYENDAS.length}</small></h3>` + LEYENDAS.map((id) => { const c = CARS[carOf(id)], v = retos.nv(id); return `<button type="button" data-id="${id}" class="leg${v ? '' : ' candado'}"><img src="${thumb(id)}" alt="" loading="lazy" width="300" height="150"><span>${c.name}<small>${v ? `${c.kind}. Nivel ${'I'.repeat(v)}` : id === retos.auto && !retos.listo ? 'En juego ahora' : 'Por ganar'}</small></span></button>`; }).join('') + '<h3>Todos los autos</h3>' + CARS.filter((c) => !c.leg).map((c) => `<button type="button" data-id="${c.id}"><img src="${thumb(c.id)}" alt="" loading="lazy" width="300" height="150"><span>${c.name}<small>${c.kind}</small></span></button>`).join('');
+$('cars').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (tale()) { if (story.owns(b.dataset.id)) { $('carBox').close(); pickCar(carOf(b.dataset.id)); } else openBuy(b.dataset.id); return; } if (b.dataset.id && !retos.tiene(b.dataset.id)) { $('carBox').close(); openReto(); return; } $('carBox').close(); if (b.dataset.id) choose(CARS.findIndex((c) => c.id === b.dataset.id)); else { if (cityOn()) { fixed = null; store.set('cityCar', null); } pickCar(luck()); } };
 carsUi(); $('carKind').onclick = $('autoBtn').onclick = openCars; $('trackBtn').onclick = () => tale() ? openStory() : $('trackBox').showModal();
 document.querySelectorAll('.close').forEach((b) => { b.onclick = () => b.closest('dialog').close(); });
 $('go').onclick = () => { if (cityOn()) enterCity(); else if (tale()) startTale(); else if (!net.active) go({ left: mode.secs ?? 0, hold: 0 }); else if (net.host) net.start(mode.secs); else if (raceOn && mode.id === 'free') go({ left: 0, hold: 0 }); };
+
+// ---------- Retos del turno, nivel de piloto y premios ----------
+const neones = new Neones(world.scene), humo = new THREE.Color(), miLook = () => aspecto(retos.look), ROM = ['', 'I', 'II', 'III']; let premioT = 0, retoT = 0, ultimo = null;
+function retoUi() {
+  const c = CARS[carOf(retos.auto)], T = TURNOS[retos.t.k], v = retos.nv(c.id), ya = retos.listo, b = $('retoBtn'); if (tale()) { b.hidden = true; } else { b.hidden = false; const h = `<img src="${thumb(c.id)}" alt="" width="54" height="27"><span>${ya ? `Reto ${T.de} cumplido` : `Reto ${T.de}`}<small>${ya ? `El próximo empieza en ${falta(retos.queda)}` : `Gana: ${c.name}. Llevas ${retos.hechas} de 3`}</small></span><b>›</b>`; if (b.dataset.h !== h) { b.dataset.h = h; b.innerHTML = h; } b.classList.toggle('listo', ya); }
+  const n = `Nivel ${retos.nivel.n}`; if ($('nivelTop').textContent !== n) $('nivelTop').textContent = n; if (!$('retoBox').open) return;
+  $('retoBox').style.setProperty('--leg', c.leg); $('retoH').textContent = `Reto ${T.de}`; $('retoImg').src = thumb(c.id); $('retoAuto').textContent = c.name; $('retoQue').textContent = ya ? 'Ganaste' : v ? 'Ya lo tienes. Mejóralo' : 'Cumple las tres metas y gana'; $('retoNota').textContent = ya ? `Nivel ${ROM[v]}` : v >= 3 ? 'Está al máximo: ganas 2.500 de experiencia' : v ? `Sube a nivel ${ROM[v + 1]}: más potencia y velocidad` : c.kind;
+  const H = retos.metas.map((m, j) => `<li class="${retos.p[j] >= m.v ? 'ya' : ''}"><p>${m.t}<span>${retos.p[j] >= m.v ? 'Cumplida' : avance(m, retos.p[j])}</span></p><i><u style="transform:scaleX(${Math.min(1, retos.p[j] / m.v)})"></u></i></li>`).join(''); if ($('retoMetas').dataset.h !== H) { $('retoMetas').dataset.h = H; $('retoMetas').innerHTML = H; }
+  $('retoFin').textContent = ya ? `El próximo reto empieza en ${falta(retos.queda)}, con otro auto.` : `Termina en ${falta(retos.queda)}. Hay tres al día: a las 5 a. m., a las 12 m. y a las 6 p. m. El auto se sortea en cada uno.`; $('retoIr').textContent = ya && screen === 'menu' ? 'Usarlo ahora' : screen === 'menu' ? 'Vamos por él' : 'Seguir';
+}
+function openReto() { retos.revisa(); if (!$('retoBox').open) $('retoBox').showModal(); retoUi(); }
+$('retoBtn').onclick = openReto; $('retoBtn2').onclick = openReto; $('retoCol').onclick = () => { $('retoBox').close(); if (screen === 'menu' && !tale()) openCars(); else openNivel(); };
+$('retoIr').onclick = () => { $('retoBox').close(); if (screen !== 'menu') return; if (retos.listo) { ultimo = null; if (!tale()) choose(carOf(retos.auto)); } else if (!net.active) $('go').click(); };
+// Aviso en plena partida; al volver al garaje se ofrece usarlo
+function premioUi(p) { const c = CARS[carOf(p.id)]; ultimo = p.id; $('premioImg').src = thumb(p.id); $('premioT').textContent = p.nuevo ? `¡Ganaste: ${c.name}!` : p.tope ? '¡Reto cumplido!' : `${c.name} sube a nivel ${ROM[p.lv]}`; $('premioN').textContent = p.nuevo ? 'Te espera en el garaje. Es tuyo para siempre en este equipo.' : p.tope ? '+2.500 de experiencia' : 'Más potencia, velocidad y agarre'; $('premio').hidden = false; premioT = 8; joyT = Math.max(joyT, 3); sound.chime([0, 4, 7, 12, 16, 19, 24], 'triangle', .26, .1); if (carIdx === carOf(p.id) && car) car.spec = specNow(); retoUi(); }
+function openNivel() {
+  const N = retos.nivel, sig = premios.find((p) => p.lv > N.n); $('nivelH').textContent = `Piloto nivel ${N.n}`; $('nivelBar').style.transform = `scaleX(${N.a ? Math.min(1, N.de / N.a) : 1})`; $('nivelN').textContent = `Te faltan ${fmt(N.a - N.de)} de experiencia para el nivel ${N.n + 1}. Se gana con drifts, metas y duelos.${sig ? ` Próximo premio: ${sig.t}, en el nivel ${sig.lv}.` : ''}`;
+  for (const [k, L] of [['humo', HUMOS], ['neon', NEONES], ['titulo', TITULOS]]) { const f = $(k + 'Set'); f.querySelectorAll('label').forEach((e) => e.remove()); f.insertAdjacentHTML('beforeend', L.map((p, i) => `<label><input type="radio" name="e-${k}" value="${i}" ${retos.estilo[k] === i ? 'checked' : ''} ${retos.puede(k, i) ? '' : 'disabled'}>${p.c ? `<i style="background:${p.c === 'arco' ? 'conic-gradient(#f33,#fc3,#3f6,#3cf,#a4f,#f33)' : p.c}"></i>` : ''}${p.n}${retos.puede(k, i) ? '' : ` <small>Nivel ${p.lv}</small>`}</label>`).join('')); f.onchange = (e) => { retos.viste(k, +e.target.value); if (net.city) net.setCar(CARS[carIdx].id); }; } if (!$('nivelBox').open) $('nivelBox').showModal();
+}
+$('nivelTop').onclick = openNivel;
+let ruta = 0, sitioT = 0;
+// Cada cuadro en juego: distancia, velocidad, lugares y colores propios
+function retoStep(dt, live) {
+  if (premioT > 0 && (premioT -= dt) <= 0) $('premio').hidden = true; if ((retoT -= dt) <= 0) { retoT = 3; retos.revisa(); if (screen === 'menu' || $('retoBox').open) retoUi(); }
+  if (live && !paused) { ruta += car.speed * dt; if (ruta > 50) { retos.pasa('km', ruta / 1000); ruta = 0; } if (!car.air) retos.pasa('kmh', car.speed * 3.6); if (map.deep && !map.link && (sitioT -= dt) <= 0) { sitioT = .4; const V = map.hill.view; if (V && Math.hypot(car.x - V.x, car.z - V.z) < V.r && Math.abs(car.y - V.y) < 4) retos.pasa('mirador'); for (const q of PLACES) if (Math.hypot(car.x - q.x, car.z - q.z) < 26 && Math.abs((car.y ?? 0) - (q.y ?? 0)) < 5) retos.lugar(`${track.id}:${q.n}`); } }
+  const L = [{ id: 'yo', group: view?.group, color: neonDe(miLook(), CARS[carIdx].id) }]; for (const [id, e] of rivals.views) if (e.view) L.push({ id, group: e.view.group, color: neonDe(lookDe(id), e.car) }); neones.update(dt, L, { day: .55, sunset: .9, night: 1.25 }[world.ambience] ?? .8);
+}
+const looks = new Map(); function lookDe(id) { const p = net.players.find((q) => q.id === id); if (!p?.look) return null; let e = looks.get(id); if (e?.a !== p.look) { if (looks.size > 60) looks.clear(); looks.set(id, e = { a: p.look, v: aspecto(p.look) }); } return e.v; }
+const humoNow = (look) => { const c = humoDe(look); return c ? colorDe(c, neones.t, humo).multiplyScalar(world.smoke) : tint; };
 
 // ---------- Modo historia: capítulos, plata y concesionario ----------
 const bars = (c) => [['Potencia', (c.power - 7) / 6], ['Velocidad', (c.top - 42) / 38], ['Agarre', (c.grip - 1.05) / .43], ['Agilidad', (c.turn - .65) / .57]];
@@ -125,7 +160,7 @@ function taleUi() {
 }
 // Vitrina: en la historia, por clase y con precio; en los demás modos, todos los autos
 function carsUi() {
-  const T = tale(); $('carBox').querySelector('h2').innerHTML = T ? `Concesionario<small>Tienes ${money(story.money)}</small>` : 'Elige tu auto'; if (!T) { if ($('cars').dataset.k !== 'todos') { $('cars').innerHTML = allCars; $('cars').dataset.k = 'todos'; } return; }
+  const T = tale(); $('carBox').querySelector('h2').innerHTML = T ? `Concesionario<small>Tienes ${money(story.money)}</small>` : 'Elige tu auto'; if (!T) { const k = 'todos' + JSON.stringify(retos.mios) + retos.t.i + retos.listo; if ($('cars').dataset.k !== k) { $('cars').innerHTML = allCars(); $('cars').dataset.k = k; } return; }
   $('cars').dataset.k = 'historia'; const card = (c) => { const s = story.status(c.id); return `<button type="button" data-id="${c.id}" class="${s}"><img src="${thumb(c.id)}" alt="" loading="lazy" width="300" height="150"><span>${c.spec.name}<small>${s === 'mio' ? 'Es tuyo' : money(c.price)}</small></span></button>`; };
   $('cars').innerHTML = `<h3>Tu garaje</h3>${story.cars.map((id) => card(info(id))).join('')}` + CLASSES.map((n, k) => { const L = inClass(k).filter((c) => !story.owns(c.id)); return L.length ? `<h3>Clase ${n}<small>${k > story.level ? `Se abre al ganarle a ${CHAPTERS[k - 1].boss}` : 'A la venta'}</small></h3>${L.map(card).join('')}` : ''; }).join('');
 }
@@ -183,7 +218,7 @@ const duel = new Duel((to, m) => net.tell(to, m), {
     const n = nameOf(rival) ?? 'tu rival', q = why === 'quit' || why === 'left'; hintT = 0; hold = 0;
     const mine = score1(won), tally = mine.w === 1 ? 'Es tu primera victoria' : `Llevas ${mine.w} victorias`;
     if (!won) { news(why === 'quit' ? `Abandonaste el duelo. Gana ${n}` : why === 'time' ? 'Se acabó el tiempo del duelo' : `${n} te ganó en ${goal.n}`, 'bad'); sound.chime([4, 0, -5], 'triangle', .2, .16); return; }
-    score.bonus(3000); hud.bump = .5; sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .1); news(q ? `Ganaste: ${n} abandonó. ${tally}. +3.000` : `¡Le ganaste a ${n}! ${goal.n} en ${clockText(time)}. ${tally}. +3.000`, 'hot');
+    score.bonus(3000); retos.suma(500); hud.bump = .5; sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .1); news(q ? `Ganaste: ${n} abandonó. ${tally}. +3.000` : `¡Le ganaste a ${n}! ${goal.n} en ${clockText(time)}. ${tally}. +3.000`, 'hot');
     const w = { v: 2, b: rival, g: GOALS.indexOf(goal), t: Math.round(time * 10) / 10, q: q ? 1 : 0, n: mine.w, k: Math.floor(Math.random() * 1e6) }; net.shout(w); setTimeout(() => net.shout(w), 900);
   },
   note(t) { news(`${foe?.name ?? 'El otro piloto'}: ${t.toLowerCase()}`); },
@@ -235,7 +270,7 @@ for (const [id, t] of [['kofiEnd', 'Invítanos un tinto en Ko-fi'], ['kofiGas', 
 let tankHide = false; $('tankNo').onclick = () => { tankHide = true; $('tankNo').blur(); };
 function tankUi(dt) {
   const on = screen === 'play' && !!map.stations?.length && !duel.racing && !trip.busy, e = on ? pump.step(dt, map.stations, car.x, car.y ?? 0, car.z, car.speed) : null; if (!on) { $('tanque').hidden = true; return; }
-  if (e === 'llega') { tankHide = false; sound.chime([7, 12]); } if (e === 'lleno') { items.on.set('turbo', 15); items.on.set('x2', Math.max(items.on.get('x2') ?? 0, 30)); sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .09); joyT = Math.max(joyT, 2.4); }
+  if (e === 'llega') { tankHide = false; sound.chime([7, 12]); } if (e === 'lleno') { retos.pasa('tanque'); items.on.set('turbo', 15); items.on.set('x2', Math.max(items.on.get('x2') ?? 0, 30)); sound.chime([0, 4, 7, 12, 16], 'triangle', .22, .09); joyT = Math.max(joyT, 2.4); }
   const s = pump.at; $('tanque').hidden = !s || tankHide || trip.ask; if (!s) return; const full = pump.done, t = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
   t('tankText', !full ? car.speed > 3.2 ? 'Frena para tanquear' : 'Tanqueando…' : 'Tanque lleno'); t('tankNote', full ? e === 'lleno' || items.has('turbo') ? 'Te regalamos turbo y drift x2. Si te gusta el juego, invítanos un tinto y sal en el juego: arma tu personaje en Dona, en el menú.' : 'Vuelve en un minuto por más turbo. Mientras tanto, ¿nos invitas un tinto?' : 'Tinto y Tanque: turbo gratis para todos'); $('tankBar').style.transform = `scaleX(${pump.ratio})`; $('tanque').classList.toggle('full', full);
 }
@@ -284,7 +319,7 @@ async function travel(T, spot, end = null) {
   try {
     await painted(); track = T; mark(); const m = await world.setTrack(T, (n) => { got += n; $('loadBar').style.width = Math.min(98, got / all * 100) + '%'; }); net.leave(); rivals.clear(); ground(m); car.map = map; for (const [k, v] of keep) items.on.set(k, v); prog = new Progress(map, 3); place(spot(map)); await painted(); await world.compile(); await prime();
     trip.from = end; trip.moved = false; net.enter({ name: me, car: CARS[carIdx].id }, T.id); hud.reset(); show('play'); $('hint').textContent = T.link ? `Sigue la carretera hasta ${CITIES.find((c) => c.id === map.portals[1 - end].to).name}. Vale derrapar todo el camino.` : `Bienvenido a ${T.name}. Abre el mapa para ver sus lugares.`; hintT = 7;
-    if (T.link) { const g = map.portals[1 - end], C2 = CITIES.find((c) => c.id === g.to); way.set({ n: C2.name, x: g.x, z: g.z, y: g.y, link: 1 }); setTimeout(() => { if (track === T) world.warm(C2, C2.amb ? store.get('amb-' + C2.id, C2.amb) : amb).catch((e) => console.warn('preparar', e)); }, 2500); } else { news(`Llegaste a ${T.name}`, 'hot'); sound.chime([0, 4, 7, 12]); }
+    if (T.link) { const g = map.portals[1 - end], C2 = CITIES.find((c) => c.id === g.to); way.set({ n: C2.name, x: g.x, z: g.z, y: g.y, link: 1 }); setTimeout(() => { if (track === T) world.warm(C2, C2.amb ? store.get('amb-' + C2.id, C2.amb) : amb).catch((e) => console.warn('preparar', e)); }, 2500); } else { news(`Llegaste a ${T.name}`, 'hot'); if (old.link) retos.pasa('viaje'); sound.chime([0, 4, 7, 12]); }
   } catch (e) { console.error(e); track = old; mark(); world.setTrack(old).then((m) => { ground(m); car.map = map; place(map.nearest(car.x, car.z)); show('play'); news('No se pudo cargar el viaje. Revisa la conexión.', 'bad'); }).catch(() => { $('loadText').textContent = 'No se pudo cargar. Recarga la página.'; }); }
   trip.busy = false;
 }
@@ -306,7 +341,7 @@ const NAMES = ['Kenji', 'Mara', 'Toño'], SKILL = [1.02, .97, .92];
 function makeBots() { // tres rivales con autos distintos al tuyo
   rivals.clear(); bots = []; if (!mode.laps || net.active) return;
   if (tale()) { taleBots(); return; }
-  const pool = CARS.filter((c, i) => i !== carIdx && (!lite || SIZE[c.id] < 2e6)).sort(() => Math.random() - .5), L = map.line;
+  const pool = CARS.filter((c, i) => i !== carIdx && !c.leg && (!lite || SIZE[c.id] < 2e6)).sort(() => Math.random() - .5), L = map.line;
   bots = NAMES.map((name, k) => { const b = new Bot(pool[k % pool.length], map, SKILL[k], laps(), name); b.id = 'bot' + k; b.place(shift(map.nearest(...L[(L.length - (k >> 1) * 4) % L.length]), k % 2 ? -2.1 : 2.1), [1.4, -1.4, .4][k]); b.old = { ...b.car }; b.live = b.total = 0; return b; });
 }
 function taleBots() { // rivales fijos de cada carrera; en celular, los modelos pesados se cambian por otro de su clase
@@ -322,7 +357,7 @@ function go(m) {
   sound.start(); document.activeElement?.blur(); score.reset(); way.set(null); items?.reset(); fx.clear(); toStart(); clock = m.left; over = false; paused = false; hintT = 9; hud.reset(); show('play');
   $('hint').textContent = track.city ? `${document.body.classList.contains('touch') ? 'Toca el minimapa' : 'Pulsa M'} para abrir el mapa y elegir a dónde ir. Recoge ítems y acércate a otro piloto para retarlo.` : document.body.classList.contains('touch') ? 'Mantén Gas y dobla. Un toque a Mano suelta la cola; sigue doblando para sostener el drift.' : 'Acelera con ↑ o W y dobla con ← →. Un toque a Espacio suelta la cola; sigue doblando para sostener el drift.';
 }
-function garage() { radio.reset(); if (score.active) bank(score.finish('fin')); over = true; $('pause').close(); $('result').close(); paused = false; hold = 0; bots = []; rivals.clear(); toStart(); fx.clear(); stopReplay(); if (track.city) { duel.quit(); duel.clear(); $('news').replaceChildren(); net.leave(); rivals.clear(); pickCar(cityCar()); if (track.link) { track = CITIES.find((c) => c.id === map.portals[trip.from ?? 0].to); loadTrack(); return; } } if (jump) { jump = false; story.advance(); } show('menu'); if (tale()) goTo(); else menuUi(); roomUi(); }
+function garage() { radio.reset(); if (score.active) bank(score.finish('fin')); over = true; $('pause').close(); $('result').close(); paused = false; hold = 0; bots = []; rivals.clear(); toStart(); fx.clear(); stopReplay(); if (track.city) { duel.quit(); duel.clear(); $('news').replaceChildren(); net.leave(); rivals.clear(); pickCar(cityCar()); if (track.link) { track = CITIES.find((c) => c.id === map.portals[trip.from ?? 0].to); loadTrack(); return; } } if (jump) { jump = false; story.advance(); } show('menu'); if (tale()) goTo(); else menuUi(); roomUi(); $('premio').hidden = true; if (ultimo && !tale()) { ultimo = null; openReto(); } }
 function pause(p) { if (screen !== 'play' || over) return; paused = p; if (p) { input.clear(); $('pause').showModal(); } else $('pause').close(); }
 function finish() {
   bank(score.finish('fin')); over = true; paused = true; input.clear(); const b = best(), rec = score.total > (b.timed || 0); if (rec) store.set(bestKey(), { ...b, timed: score.total });
@@ -406,7 +441,7 @@ const net = new Net({
   start(m) { go(m); roomUi(); },
   direct(id, m) { if (m?.rk) { this.rows(m.rk); return; } if (m?.ch) { chatLlega(id, m.ch); return; } if (screen !== 'play') return; const was = duel.st; duel.heard(id, m); if (was === 'idle' && duel.st === 'asked') sound.chime([12, 7, 12], 'square', .1); },
   left(id) { duel.gone(id); },
-  row: () => rank.row, met(id) { setTimeout(() => { const t = rank.pack(30); if (t.length) net.tell(id, { rk: t }); }, 400 + Math.random() * 900); const s = net.place; setTimeout(() => { if (net.place !== s || !net.remotes.has(id)) return; const L = charla.mios(salaDe(), Date.now()); if (L.length) net.tell(id, { ch: L }); }, 2800 + Math.random() * 900); },
+  row: () => rank.row, look: () => retos.look, met(id) { setTimeout(() => { const t = rank.pack(30); if (t.length) net.tell(id, { rk: t }); }, 400 + Math.random() * 900); const s = net.place; setTimeout(() => { if (net.place !== s || !net.remotes.has(id)) return; const L = charla.mios(salaDe(), Date.now()); if (L.length) net.tell(id, { ch: L }); }, 2800 + Math.random() * 900); },
   rows(list) { got++; if (rank.merge(list) && $('rankBox').open) rankUi(); },
   // Lo que ve toda la ciudad: quién compite y quién ganó
   news(id, w) {
@@ -439,7 +474,7 @@ const rivals = {
       const sy = Math.sin(s.yaw), cy = Math.cos(s.yaw), vf = s.vx * sy + s.vz * cy, k = Math.min(1, dt * 8);
       e.ax = (e.ax ?? 0) + (((vf - (e.vf ?? vf)) / Math.max(dt, .004)) - (e.ax ?? 0)) * k; e.vf = vf; const yr = Math.atan2(Math.sin(s.yaw - (e.yaw ?? s.yaw)), Math.cos(s.yaw - (e.yaw ?? s.yaw))) / Math.max(dt, .004); e.yaw = s.yaw; e.ay = (e.ay ?? 0) + (clamp(yr * vf, -12, 12) - (e.ay ?? 0)) * k;
       e.wheel += (s.hand > .6 ? 0 : (vf + s.spin * 12) / .31) * dt; Object.assign(s, { y: map.deep ? s.y : map.height(s.x, s.z), air: map.deep && s.y - map.height(s.x, s.z, s.y) > .4, speed: Math.hypot(s.vx, s.vz), wheelAng: e.wheel, slipF: 0, ax: e.ax, ay: e.ay, reverse: false });
-      e.view.update(s, s, map, dt); if (D < 75) { this.close++; fx.emit(dt / crew, s, e.view, map, tint, dust); } else e.view.fx.last.fill(null);
+      e.view.update(s, s, map, dt); if (D < 75) { this.close++; fx.emit(dt / crew, s, e.view, map, humoNow(lookDe(r.id)), dust); } else e.view.fx.last.fill(null);
     }
   },
   // Globo de texto sobre el auto de quien habla
@@ -448,7 +483,7 @@ const rivals = {
     const v = new THREE.Vector3(), c = world.camera;
     for (const [id, e] of this.views) {
       const r = net.remotes.get(id) ?? bots.find((b) => b.id === id), g = e.view?.group; let on = !!(r?.pos && g?.visible); if (on) { v.copy(g.position); v.y += 1.9; const d = v.distanceTo(c.position); v.project(c); on = v.z < 1 && d < 160 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1; }
-      e.tag.hidden = !on; if (!on) continue; e.tag.style.opacity = mode.id === 'free' && r.touch?.ghost > 0 ? .5 : 1; const pid = net.city ? net.players.find((p) => p.id === id)?.pid : null, pl = pid ? rank.place(pid) : 0; e.pts.textContent = [pl > 0 && pl < 4 ? `${pl}.º del ranking` : '', r.live > 15 ? fmt(r.live) : ''].filter(Boolean).join(' · '); e.tag.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
+      e.tag.hidden = !on; if (!on) continue; e.tag.style.opacity = mode.id === 'free' && r.touch?.ghost > 0 ? .5 : 1; const pid = net.city ? net.players.find((p) => p.id === id)?.pid : null, pl = pid ? rank.place(pid) : 0; e.pts.textContent = [pl > 0 && pl < 4 ? `${pl}.º del ranking` : '', ...(lookDe(id) ? [`Nivel ${lookDe(id).lv}`, lookDe(id).titulo ? TITULOS[lookDe(id).titulo].n : ''] : []), r.live > 15 ? fmt(r.live) : ''].filter(Boolean).join(' · '); e.tag.style.transform = `translate(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`;
     }
   },
 };
@@ -494,6 +529,7 @@ addEventListener('pagehide', () => net.leave());
 
 // ---------- HUD ----------
 const bank = (ev) => {
+  if (ev?.type === 'end') retos.drift(ev);
   if (ev?.type !== 'end' || !ev.counted) return;
   const li = document.createElement('li'), why = ev.reason === 'choque' ? 'Choque' : ev.reason === 'trompo' ? 'Trompo' : ev.grade;
   if (ev.reason !== 'fin') li.className = 'bad'; li.innerHTML = `<b>+${fmt(ev.points)}</b><span>${why}, ${ev.time.toFixed(1)} s, ${Math.round(ev.maxAngle)}° máx.</span>`;
@@ -633,7 +669,7 @@ function tick(dt) {
     if (car.hit > 3) air.burst(car.x + car.vx * .03 + Math.sin(car.yaw) * 1.4, (car.y ?? 0) + .35, car.z + car.vz * .03 + Math.cos(car.yaw) * 1.4, car.vx, car.vz, car.hit);
     if (car.hit > 2) { sound.crash(car.hit); shake = Math.min(1, .3 + car.hit * .07); }
     if (items) {
-      const it = items.step(STEP, car.x, car.y, car.z); car.turbo = items.has('turbo'); if (it) { const K = KINDS[it.k]; if (K.points) { score.bonus(K.points); hud.bump = .5; } sound.chime(K.points ? [12, 16, 19] : [7, 12, 19]); const li = document.createElement('li'); li.innerHTML = `<b>${K.name}</b><span>${K.secs ? `${K.secs} segundos` : 'Directo a tu total'}</span>`; $('log').replaceChildren(li); setTimeout(() => li.remove(), 2100); }
+      const it = items.step(STEP, car.x, car.y, car.z); car.turbo = items.has('turbo'); if (it) { const K = KINDS[it.k]; if (K.points) { score.bonus(K.points); hud.bump = .5; } sound.chime(K.points ? [12, 16, 19] : [7, 12, 19]); retos.pasa('objetos'); const li = document.createElement('li'); li.innerHTML = `<b>${K.name}</b><span>${K.secs ? `${K.secs} segundos` : 'Directo a tu total'}</span>`; $('log').replaceChildren(li); setTimeout(() => li.remove(), 2100); }
       if (items.has('escudo')) car.hit = 0; // con escudo un golpe no corta el drift
     }
     bank(score.update(STEP, { boost: items?.mult ?? 1, speed: car.speed, beta: car.vf > -2 ? car.beta : 0, road: car.offroad < 1, hit: car.hit, wall: map.dist(rx, rz, car.y) - .8 })); car.hit = 0;
@@ -651,7 +687,7 @@ function frame(now) {
   const live = tick(dt), p = live ? lerp(prev, snap(), acc / STEP) : snap();
   tryReplay(now); shot = replay.clip ? replay.step(Math.min(dt, .05)) : null; const E = shot ? shot.me : car, Q = shot ? shot.me : p, rt = dt * (shot?.rate ?? 1);
   view.update(Q, E, map, live || screen === 'menu' ? Math.min(rt, .033) : 0);
-  if (live) fx.emit(rt, E, view, map, tint, dust);
+  if (live) fx.emit(rt, E, view, map, humoNow(miLook()), dust); retoStep(dt, live);
   rivals.update(now, Math.min(rt, .033), shot);
   if (live && !shot && map.deep && mode.id === 'free') { const o = {}; for (const r of net.remotes.values()) if (r.pos) { const { x, y, z, yaw, vx, vz, steer, slide, spin, hand, brake, offroad } = r.pos; o[r.id] = { x, y, z, yaw, vx, vz, steer, slide, spin, hand, brake, offroad }; } const { vx, vz, beta, speed, vf, steer, wheelAng, slide, spin, hand, brake, slipF, ax, ay, offroad, rpm, throttle, gear, air, reverse } = car; replay.record(dt, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, vx, vz, beta, speed, vf, steer, wheelAng, slide, spin, hand, brake, slipF, ax, ay, offroad, rpm, throttle, gear, air, reverse }, o); }
   if (fan.on && screen !== 'menu') fanOpen(false); if (fan.on) { fanStage(dt, p); sound.crowd(0); } else if (map.deep) { joyT = Math.max(0, joyT - dt); const joy = joyT > 0 ? 1 : score.active ? Math.min(.85, score.points / 5000) : 0, near = crowd.update(dt, world, [E, ...[...net.remotes.values()].map((r) => r.pos).filter((q) => q && Math.hypot(q.x - E.x, q.z - E.z) < 90)], joy); sound.crowd(live ? Math.min(1, near / 60) * (.12 + joy) : 0); } else sound.crowd(0);
@@ -660,5 +696,5 @@ function frame(now) {
   pickups.update(dt, world.camera, screen === 'play' && map.deep ? way.goal : null, screen === 'play' && map.deep ? way : null, map); sound.update(E, live); if (scenes.on) scenes.frame(dt); else if (!paused || net.active) camera(Q, dt, E);
   if (tale() && live && !fin) { const T = now / 1000; if (hold <= 0 && !radio.at.salida) radio.say('salida', T); radio.update(T, standings().findIndex((q) => q.me) + 1, prog.lap, laps()); } else if (radio.off && now / 1000 > radio.off) { radio.off = 0; sub('', ''); } rivals.tags(); fanTags(); chatUi(); parked.update(dt, world.camera, world.track?.cull); tanques.update(Math.min(dt, .05), world.camera, screen === 'play' ? car : null, pump); { const G = view.group.position, in0 = map.garages?.some((g) => Math.abs(G.x - g.x) < g.hx && Math.abs(G.z - g.z) < g.hz && G.y < g.n * 4.2 - 1); air.update(Math.min(rt, .05), world.camera, world.renderer.domElement.height, G.y, in0); } world.render(view.group.position);
 }
-window.bogo = { fan, pump, tanques, scenes, radio, story, crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
+window.bogo = { retos, fan, pump, tanques, scenes, radio, story, crowd, replay, trip, travel: (id, end) => travel(CITIES.find((c) => c.id === id), (m) => end === undefined ? m.spawns[0] : m.starts[end], end), net, duel, way, chart, PLACES, get items() { return items; }, rivals, get bots() { return bots; }, get prog() { return prog; }, get car() { return car; }, get map() { return map; }, score, world, input, state: () => ({ screen, paused, clock }), skip: (s) => { clock -= s; } };
 carIdx = cityCar(); setCam([0, 1, 2, 3].includes(store.get('cam')) ? store.get('cam') : 0); requestAnimationFrame(frame); loadTrack();

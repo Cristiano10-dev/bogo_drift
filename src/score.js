@@ -32,7 +32,7 @@ export class DriftScore {
   bonus(n) { this.total += n; }
   finish(reason = 'fin') {
     if (!this.active) return null;
-    const points = Math.round(this.points), ev = { type: 'end', reason, points, time: this.time, maxAngle: this.maxAngle, mult: this.mult, grade: gradeOf(points), counted: points >= RULES.minPoints };
+    const points = Math.round(this.points), ev = { type: 'end', reason, points, time: this.time, maxAngle: this.maxAngle, mult: this.mult, links: this.links, grade: gradeOf(points), counted: points >= RULES.minPoints };
     if (ev.counted) { this.total += points; this.count++; this.best = Math.max(this.best, points); this.last = ev; }
     this.#clear();
     return ev;

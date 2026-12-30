@@ -7,7 +7,7 @@ import { CARS } from './data.js';
 export const CLASSES = ['D', 'C', 'B', 'A', 'S'];
 const TOP = [31, 50, 61, 72, 101], PRICE = [[4000, 9500], [11000, 27000], [32000, 65000], [78000, 150000], [170000, 420000]];
 export const rating = (c) => Math.round(((c.power - 7.9) / 5.1 * .42 + (c.top - 48) / 32 * .28 + (c.grip - 1.18) / .3 * .2 + (c.turn - .8) / .42 * .1) * 100);
-const byId = new Map(CARS.map((c) => { const r = rating(c), k = TOP.findIndex((t) => r <= t); return [c.id, { id: c.id, spec: c, rating: r, cls: k }]; }));
+const byId = new Map(CARS.filter((c) => !c.leg).map((c) => { const r = rating(c), k = TOP.findIndex((t) => r <= t); return [c.id, { id: c.id, spec: c, rating: r, cls: k }]; }));
 for (let k = 0; k < 5; k++) { const L = [...byId.values()].filter((c) => c.cls === k), a = Math.min(...L.map((c) => c.rating)), b = Math.max(...L.map((c) => c.rating)), [p, q] = PRICE[k], u = k < 2 ? 500 : k < 4 ? 1000 : 5000; for (const c of L) c.price = Math.round((p + (q - p) * (c.rating - a) / (b - a || 1)) / u) * u; }
 export const info = (id) => byId.get(id);
 export const inClass = (k) => [...byId.values()].filter((c) => c.cls === k).sort((a, b) => a.price - b.price);

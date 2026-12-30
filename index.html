@@ -21,7 +21,7 @@
 <main id="menu">
   <header>
     <h1 class="logo">Bogo Drift</h1>
-    <nav><button id="donaTop" class="link">Dona<span> y sal en el juego</span></button><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
+    <nav><button id="nivelTop" class="link"></button><button id="donaTop" class="link">Dona<span> y sal en el juego</span></button><button id="rankBtn" class="link">Ranking</button><button id="credits" class="link">Créditos</button></nav>
   </header>
   <section class="car" aria-label="Auto">
     <h2 id="carName"></h2>
@@ -29,6 +29,7 @@
     <div class="pick"><button id="prev" aria-label="Auto anterior">‹</button><button id="carKind"></button><button id="next" aria-label="Auto siguiente">›</button></div>
   </section>
   <section class="race glass" aria-label="Partida">
+    <button id="retoBtn" class="fila reto"></button>
     <p id="saldo" hidden><b id="plata"></b><span id="avance"></span></p>
     <div class="auto"><p class="lab">Auto</p><button id="autoBtn" class="fila" aria-label="Elegir auto"></button></div>
     <div class="pista"><p class="lab" id="trackLab">Lugar</p><button id="trackBtn" class="fila" aria-label="Elegir pista"></button></div>
@@ -82,14 +83,21 @@
 <div id="escena"><div id="subs" role="status"><b id="subWho"></b><p id="subText"></p></div><button id="escSkip">Saltar</button></div>
 <div id="rep" role="status"><b>Repetición</b><p id="repText"></p><small>Toca o pulsa cualquier tecla para seguir</small></div>
 <div id="tanque" role="status" hidden><p id="tankText"></p><i><b id="tankBar"></b></i><small id="tankNote"></small><div><a class="kofi" id="kofiGas" target="_blank" rel="noopener"></a><button id="tankNo">Seguir rodando</button></div></div>
+<div id="premio" role="status" hidden><img id="premioImg" alt="" width="300" height="150"><p><b id="premioT"></b><span id="premioN"></span></p></div>
 <div id="duel" role="status" hidden><p id="duelText"></p><button id="duelYes"></button><button id="duelNo"></button></div>
 <div id="chat" hidden><ol id="chatLog" role="log" aria-live="polite" aria-label="Chat"></ol><div id="chatBox" hidden><div id="chatFast"></div><form id="chatForm"><input id="chatIn" maxlength="90" autocomplete="off" enterkeyhint="send" aria-label="Mensaje" placeholder="Escribe a todos"><button type="submit">Enviar</button></form><p><span id="chatNote">Lo ve toda la ciudad. No compartas datos personales.</span><button id="chatOff" type="button">Apagar chat</button></p></div></div>
 <button id="chatBtn" aria-label="Abrir el chat" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="currentColor"/></svg><i id="chatDot" hidden></i></button>
 <button id="pauseBtn" aria-label="Pausa">II</button>
 
-<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="respawn">Volver a la pista</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="rankBtn2">Ranking</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
+<dialog id="pause"><h2>En pausa</h2><div id="keys"></div><div class="row"><button id="resume" class="main">Seguir</button><button id="retoBtn2">Reto del turno</button><button id="respawn">Volver a la pista</button><button id="restart">Reiniciar</button><button class="setup">Ayuda de drift</button><button id="rankBtn2">Ranking</button><button id="mute">Silenciar</button><button id="exit">Volver al garaje</button></div></dialog>
 <dialog id="mapBox"><div class="top"><h2>Mapa de Bogo</h2><button id="mapClear">Quitar ruta</button><button class="close">Cerrar</button></div><div class="mapa"><canvas id="bigMap" aria-label="Mapa de la ciudad. También puedes elegir el lugar en la lista."></canvas><div><p id="mapNote" role="status"></p><ul id="places"></ul></div></div></dialog>
 <dialog id="rankBox"><h2>Ranking de duelos</h2><p id="rankMine"></p><table><thead><tr><th scope="col">Puesto</th><th scope="col">Piloto</th><th scope="col">Ganados</th><th scope="col">Perdidos</th></tr></thead><tbody id="rankRows"></tbody></table><p id="rankNote" class="fine" role="status"></p><div class="row"><button class="main" id="rankClose">Cerrar</button></div></dialog>
+<dialog id="retoBox"><div class="top"><h2 id="retoH"></h2><button class="close">Cerrar</button></div>
+  <div class="trofeo"><img id="retoImg" alt="" width="300" height="150"><p><small id="retoQue"></small><b id="retoAuto"></b><span id="retoNota"></span></p></div>
+  <ol id="retoMetas"></ol><p id="retoFin" class="note" role="status"></p>
+  <div class="row"><button class="main" id="retoIr"></button><button id="retoCol">Mis legendarios</button></div></dialog>
+<dialog id="nivelBox" class="wide"><div class="top"><h2 id="nivelH"></h2><button class="close">Cerrar</button></div><div class="barra"><i id="nivelBar"></i></div><p id="nivelN" class="note"></p>
+  <fieldset id="humoSet" class="estilo"><legend>Humo</legend></fieldset><fieldset id="neonSet" class="estilo"><legend>Neón</legend></fieldset><fieldset id="tituloSet" class="estilo"><legend>Título junto a tu nombre</legend></fieldset></dialog>
 <dialog id="result"><h2>Tiempo</h2><p class="big" id="rTotal"></p><p id="rTale" hidden></p><ol id="rBoard"></ol><dl id="rStats"></dl><div class="row"><button id="again" class="main">Otra vez</button><button id="exit2">Volver al garaje</button></div><a class="kofi" id="kofiEnd" target="_blank" rel="noopener"></a></dialog>
 <dialog id="carBox" class="wide"><div class="top"><h2>Elige tu auto</h2><button class="close">Cerrar</button></div><div id="cars"></div></dialog>
 <dialog id="buyBox"><h2 id="buyName"></h2><img id="buyImg" alt="" width="300" height="150"><dl id="buyStats"></dl><p id="buyNote" role="status"></p><div class="row"><button class="main" id="buyGo"></button><button id="buyNo">Volver</button></div></dialog>
