@@ -27,13 +27,22 @@ export class Chat {
 }
 // Lo que se conversó en los últimos 30 minutos. Se guarda sólo en este navegador, para no perderlo al recargar o cambiar de ciudad.
 // Cada sala privada va aparte de la ciudad
-export const VER = 30000, GUARDA = 30 * 60000, TOPE = 600;
+export const VER = 30000, GUARDA = 30 * 60000, TOPE = 600, PASA = 25;
 export class Historial {
   constructor(store) { this.store = store; const L = store.get('charla', []); this.L = Array.isArray(L) ? L.filter((m) => m && typeof m.x === 'string' && typeof m.n === 'string' && Number.isFinite(m.t)).map((m) => ({ ...m, x: m.x.slice(0, MAX), n: m.n.slice(0, 40), c: /^#[\da-f]{3,8}$/i.test(m.c) ? m.c : '' })) : []; }
   // Los del futuro también salen: el reloj del equipo pudo cambiar
   prune(now) { this.L = this.L.filter((m) => now - m.t < GUARDA && m.t <= now + 60000).slice(-TOPE); }
   add(m, now) { m.t = now; this.L.push(m); this.prune(now); this.store.set('charla', this.L); return m; }
   of(sala, now) { this.prune(now); return this.L.filter((m) => m.s === sala); }
+  // A quien llega, cada piloto le pasa sólo lo que él mismo escribió ahí: así nadie pone palabras en boca de otro.
+  // Va la antigüedad y no la hora, porque los relojes no coinciden
+  mios(sala, now) { return this.of(sala, now).filter((m) => m.me && Number.isInteger(m.i)).slice(-PASA).map((m) => [m.x, now - m.t, m.i]); }
+  // Suma lo recibido, limpio y sin repetir. Devuelve cuántos mensajes eran nuevos
+  merge(list, { s, n, k, c }, now) {
+    if (!Array.isArray(list) || !k) return 0; const ya = new Set(this.L.filter((m) => m.k === k).map((m) => m.i)); let add = 0;
+    for (const q of list.slice(0, PASA)) { if (!Array.isArray(q) || typeof q[0] !== 'string' || q[0].length > 400 || !Number.isFinite(q[1]) || q[1] < 0 || q[1] >= GUARDA || !Number.isInteger(q[2]) || ya.has(q[2])) continue; const x = clean(q[0]); if (!x) continue; ya.add(q[2]); this.L.push({ s, n, k, c, x, i: q[2], me: 0, t: now - q[1] }); add++; }
+    if (add) { this.L.sort((a, b) => a.t - b.t); this.prune(now); this.store.set('charla', this.L); } return add;
+  }
   drop(k) { this.L = this.L.filter((m) => m.me || m.k !== k); this.store.set('charla', this.L); }
 }
 export const hora = (t) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
