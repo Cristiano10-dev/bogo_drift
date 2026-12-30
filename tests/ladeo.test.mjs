@@ -21,3 +21,7 @@ test('sólo celulares', () => { const w = (c, a, b) => ({ matchMedia: () => ({ m
 import { gira, margenes } from '../src/marco.js';
 test('la imagen nunca se mueve respecto al celular, esté como esté la pantalla', () => { for (const fijo of [90, 270]) { for (const a of [0, 180]) { const g = gira(fijo, a, true); assert.ok(g === 90 || g === 270); assert.equal((a + g) % 360, fijo); } assert.equal(gira(fijo, fijo, false), 0); } });
 test('los márgenes de la cámara giran con la imagen', () => { assert.deepEqual(margenes([47, 0, 34, 0], 0), [47, 0, 34, 0]); assert.deepEqual(margenes([47, 0, 34, 0], 90), [0, 34, 0, 47]); assert.deepEqual(margenes([47, 0, 34, 0], 270), [0, 47, 0, 34]); });
+import { espacio } from '../src/marco.js';
+test('el marco nunca se sale de la pantalla del iPhone', () => {
+  const S = { sw: 393, sh: 852 }; assert.deepEqual(espacio({ ...S, iw: 393, ih: 793, arriba: 0, app: true }), [393, 793]); assert.deepEqual(espacio({ ...S, iw: 393, ih: 852, arriba: 0, app: true }), [393, 793]); assert.deepEqual(espacio({ ...S, iw: 393, ih: 793, arriba: 59, app: true }), [393, 852]); assert.deepEqual(espacio({ ...S, iw: 393, ih: 660, arriba: 0, app: false }), [393, 660]); assert.deepEqual(espacio({ ...S, iw: 852, ih: 393, arriba: 0, app: true }), [852, 393]); assert.deepEqual(espacio({ sw: 375, sh: 667, iw: 375, ih: 647, arriba: 0, app: true }), [375, 647]);
+});

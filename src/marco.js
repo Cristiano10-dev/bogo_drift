@@ -16,6 +16,12 @@ export const pasos = (iphone) => iphone
   ? [['compartir', 'Toca <b>Compartir</b>. Si no lo ves, está dentro de los tres puntos <b>•••</b>'], ['mas', 'Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>'], ['app', 'Abre <b>Bogo Drift</b> desde el ícono nuevo']]
   : [['puntos', 'Toca los <b>tres puntos</b> de arriba en Chrome'], ['mas', 'Elige <b>Agregar a la pantalla principal</b> o <b>Instalar app</b>'], ['app', 'Abre <b>Bogo Drift</b> desde el ícono nuevo']];
 const hoja = (iphone, intro, botones) => `<div class="hoja" role="dialog" aria-labelledby="tH"><h2 id="tH">Juega en toda la pantalla</h2><p>${intro}</p><ol>${pasos(iphone).map(([k, t]) => `<li>${ICO[k]}<span>${t}</span></li>`).join('')}</ol><p>Tus carros, tu nivel y tus coronas se van contigo.</p>${botones}</div>`;
+// Espacio que de verdad se puede usar, [ancho, alto]. Como app en un iPhone en vertical hay dos casos: si la página pasa por debajo
+// de la hora (margen de arriba > 0), el alto que informa se queda corto y manda la pantalla; si la hora tiene su propia franja
+// (margen 0), hay que descontarla, o el marco se sale por abajo y corta el gas
+export function espacio({ iw, ih, sw, sh, arriba, app }) {
+  if (!app || iw > ih) return [iw, ih]; const w = Math.min(sw, sh), h = Math.max(sw, sh); if (arriba > 0) return [w, h]; return [iw, Math.min(ih, h - (h >= 812 ? 59 : 20))];
+}
 export function enmarca() {
   const nav = navigator, iphone = /iPhone|iPod/.test(nav.userAgent), app = nav.standalone === true || matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches, dentroDe = /Instagram|FBAN|FBAV|TikTok|musical_ly|Line\//.test(nav.userAgent), Q = new URLSearchParams(location.search), limpia = location.pathname + location.hash;
   if (app && Q.get('p')) try { recibe(localStorage, Q.get('p')); } catch { /* sin almacenamiento */ }
@@ -29,9 +35,9 @@ export function enmarca() {
   av.innerHTML = '<div class="fono" aria-hidden="true"><i></i></div><h2>Pon tu celular acostado</h2><p>La pantalla se queda en horizontal todo el juego.</p><button type="button">Jugar en horizontal</button>'; D.body.append(franja, f, sonda, av);
   let fijo = 90, g = 0, listo = false; const vertical = () => innerHeight > innerWidth; if (!iphone) { const l = D.createElement('link'); l.rel = 'manifest'; l.href = './app.webmanifest'; D.head.append(l); }
   const acomoda = () => {
-    const v = vertical(), a = angulo(), todo = iphone && app, W = todo ? Math.max(screen.width, screen.height) : Math.max(innerWidth, innerHeight), H = todo ? Math.min(screen.width, screen.height) : Math.min(innerWidth, innerHeight); if (todo) { root.style.height = D.body.style.height = (v ? W : H) + 'px'; f.style.left = (v ? H : W) / 2 + 'px'; f.style.top = (v ? W : H) / 2 + 'px'; } // como app, el iPhone mide mal el alto: se usa el de la pantalla
-    if (!v) { if (a === 90 || a === 270) fijo = a; fuera(); } g = gira(fijo, a, v);
-    f.style.width = W + 'px'; f.style.height = H + 'px'; f.style.transform = `translate(-50%,-50%) rotate(${g}deg)`; const p = getComputedStyle(sonda), M = margenes(['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(p['padding' + k]) || 0), g), R = f.contentDocument?.documentElement; if (R) ['t', 'r', 'b', 'l'].forEach((k, i) => R.style.setProperty('--safe-' + k, M[i] + 'px'));
+    const v = vertical(), a = angulo(), P = ['Top', 'Right', 'Bottom', 'Left'].map((k) => parseFloat(getComputedStyle(sonda)['padding' + k]) || 0), [w, h] = espacio({ iw: innerWidth, ih: innerHeight, sw: screen.width, sh: screen.height, arriba: P[0], app: iphone && app }), W = Math.max(w, h), H = Math.min(w, h);
+    root.style.height = D.body.style.height = h + 'px'; f.style.left = w / 2 + 'px'; f.style.top = h / 2 + 'px'; if (!v) { if (a === 90 || a === 270) fijo = a; fuera(); } g = gira(fijo, a, v);
+    f.style.width = W + 'px'; f.style.height = H + 'px'; f.style.transform = `translate(-50%,-50%) rotate(${g}deg)`; const M = margenes(P, g), R = f.contentDocument?.documentElement; if (R) ['t', 'r', 'b', 'l'].forEach((k, i) => R.style.setProperty('--safe-' + k, M[i] + 'px'));
   };
   // Lo que el juego necesita saber: hacia dónde está girada la imagen respecto al celular, para leer bien el sensor
   const fuera = () => { if (!listo) { listo = true; av.classList.add('ya'); setTimeout(() => av.remove(), 400); } };
